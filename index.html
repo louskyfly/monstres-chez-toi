@@ -37,7 +37,7 @@
   .obstacle small { position:absolute; left:50%; bottom:6%; transform:translateX(-50%); font-size:11px; font-weight:800; letter-spacing:.08em; color:rgba(255,255,255,.75); text-shadow:0 1px 4px #000; }
 
   /* Zombies */
-  .zombie { position:absolute; width:30vmin; height:36vmin; margin-left:-15vmin; margin-top:-18vmin; pointer-events:none; will-change:transform,left,top; filter:drop-shadow(0 2.5vmin 2vmin rgba(0,0,0,.6)); }
+  .zombie { position:absolute; width:34vmin; height:41vmin; margin-left:-17vmin; margin-top:-20.5vmin; pointer-events:none; will-change:transform,left,top; filter:drop-shadow(0 2.5vmin 2vmin rgba(0,0,0,.6)); }
   .zombie .bob { width:100%; height:100%; animation:shamble .62s ease-in-out infinite alternate; transform-origin:50% 92%; }
   @keyframes shamble { from{transform:translateY(-.8vmin) rotate(-3.2deg)} to{transform:translateY(.9vmin) rotate(3.2deg)} }
   .zombie.hit .bob { animation:hitShake .18s; }
@@ -176,7 +176,6 @@
       <button class="roundBtn" id="pauseBtn" aria-label="Pause">❚❚</button>
       <button class="roundBtn" id="torchBtn" aria-label="Lampe torche">🔦</button>
       <button class="roundBtn" id="markBtn" aria-label="Marquer un obstacle du décor">🌳</button>
-      <button class="roundBtn" id="centerBtn" aria-label="Recentrer la visée">◎</button>
     </div>
     <div class="sideBtns">
       <button class="roundBtn" id="soundBtn" aria-label="Son">🔊</button>
@@ -191,9 +190,9 @@
     <h1>ZOMBIES<br><span class="green">CHEZ TOI</span></h1>
     <p>Ta caméra filme ta vraie pièce… et les zombies arrivent. Ils se cachent derrière ton décor, alors bouge, vise, et ne les laisse pas t'approcher&nbsp;!</p>
     <div class="howto">
-      <div><b>📱</b><b style="display:inline;font-size:13.5px">Déplace ton téléphone</b> pour viser : le viseur reste au centre, les zombies restent dans ta pièce</div>
+      <div><b>📱</b><b style="display:inline;font-size:13.5px">Déplace ton téléphone</b> pour viser : les zombies sont toujours devant toi, bien visibles</div>
       <div><b>🎯</b>Un seul bouton pour tirer : <b style="display:inline;font-size:13.5px">TIR</b>. Toucher l'écran ne tire pas</div>
-      <div><b>🌳</b>Vise un poteau, un arbre, un meuble et appuie sur 🌳 : les zombies se cacheront derrière</div>
+      <div><b>🌳</b>Appuie sur 🌳 puis touche l'endroit d'un poteau ou d'un meuble : les zombies se cacheront derrière</div>
       <div><b>💣🔦</b>Grenades pour les groupes, lampe torche pour le mode nuit, boss toutes les 5 vagues</div>
     </div>
     <button class="bigBtn" id="startCamBtn">📷 JOUER AVEC MA CAMÉRA</button>
@@ -204,7 +203,7 @@
 
   <div class="screen" id="pauseScreen">
     <h1>PAUSE</h1>
-    <p>🌳 Marquer un obstacle : vise un poteau ou un meuble avec le viseur, puis appuie sur 🌳 pendant la partie.<br>◎ Recentrer si la visée a dérivé.</p>
+    <p>🌳 Marquer un obstacle : appuie sur 🌳 pendant la partie, puis touche l'endroit du poteau ou du meuble à l'écran.</p>
     <button class="bigBtn" id="resumeBtn">▶ CONTINUER</button>
     <button class="ghostBtn" id="clearObstaclesBtn">Effacer les obstacles marqués</button>
     <button class="ghostBtn" id="quitBtn">Recommencer à zéro</button>
@@ -300,32 +299,8 @@ let wave = 1, elapsed = 0, spawnTimer = 0, lastShot = 0, combo = 0, comboTimer =
 let best = Math.max(+(localStorage.getItem("zombies-chez-toi-best") || 0), +(localStorage.getItem("monstres-ar-best") || 0));
 if (best > 0) $("bestScore").textContent = "🏆 Ton meilleur score : " + best;
 
-/* Visée en déplaçant le téléphone : le monde reste ancré dans la pièce */
-const orient = { baseA:null, baseB:null, lastA:null, lastB:null, targetX:0, targetY:0, offX:0, offY:0, active:false };
-window.addEventListener("deviceorientation", e => {
-  if (e.alpha === null || e.alpha === undefined) return;
-  orient.lastA = e.alpha; orient.lastB = e.beta;
-  if (!playing || paused) return;
-  if (orient.baseA === null) { orient.baseA = e.alpha; orient.baseB = e.beta; }
-  let dA = e.alpha - orient.baseA;
-  while (dA > 180) dA -= 360; while (dA < -180) dA += 360;
-  const dB = (e.beta || 0) - (orient.baseB || 0);
-  orient.active = true;
-  orient.targetX = Math.max(-innerWidth * 1.1, Math.min(innerWidth * 1.1, dA * innerWidth / 52));
-  orient.targetY = Math.max(-innerHeight * 0.55, Math.min(innerHeight * 0.55, -dB * innerHeight / 52));
-});
-async function requestOrientation() {
-  try {
-    if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function")
-      await DeviceOrientationEvent.requestPermission();
-  } catch(e) {}
-  orient.baseA = orient.lastA; orient.baseB = orient.lastB;
-}
-function recenter() {
-  orient.baseA = orient.lastA; orient.baseB = orient.lastB;
-  orient.targetX = 0; orient.targetY = 0;
-  floatText(innerWidth / 2, innerHeight * 0.34, "◎ Visée recentrée", false, "info");
-}
+/* Visée en déplaçant le téléphone : la caméra bouge, les zombies restent toujours devant le joueur, bien visibles. */
+let placingObstacle = false, spawnCount = 0;
 
 /* ---------- Obstacles du décor ---------- */
 function addObstacle(worldX, widthPct, icon) {
@@ -341,18 +316,22 @@ function addObstacle(worldX, widthPct, icon) {
 function clearObstacles() { obstacles.forEach(o => o.el.remove()); obstacles = []; }
 function markObstacle() {
   if (!playing || paused) return;
-  const worldX = 50 - orient.offX / innerWidth * 100;
+  placingObstacle = true;
+  floatText(innerWidth / 2, innerHeight * 0.3, "🌳 Touche l'endroit du poteau ou du meuble", false, "info");
+}
+function placeObstacleAt(clientX) {
+  const worldX = Math.max(6, Math.min(94, clientX / innerWidth * 100));
   const near = obstacles.find(o => Math.abs(o.x - worldX) < 7);
   if (near) {
     near.el.remove(); obstacles = obstacles.filter(o => o !== near);
-    zombies.forEach(z => { if (z.cover === near) { z.cover = null; z.state = "approach"; } });
+    zombies.forEach(z => { if (z.cover === near) { z.cover = null; z.state = "approach"; z.el.classList.remove("hiding"); } });
     floatText(innerWidth / 2, innerHeight * 0.34, "Cachette retirée", false, "info");
     return;
   }
-  if (obstacles.length >= 4) { floatText(innerWidth / 2, innerHeight * 0.34, "4 cachettes max ! Vise-en une pour la retirer", false, "info"); return; }
-  addObstacle(worldX, 11, "🌳");
+  if (obstacles.length >= 4) { floatText(innerWidth / 2, innerHeight * 0.34, "4 cachettes max ! Touche-en une pour la retirer", false, "info"); return; }
+  addObstacle(worldX, 12, "🌳");
   tone(520, 780, .16, "triangle", .2);
-  floatText(innerWidth / 2, innerHeight * 0.34, "🌳 Cachette marquée : les zombies vont s'y cacher !", false, "info");
+  floatText(innerWidth / 2, innerHeight * 0.34, "🌳 Cachette placée : les zombies vont s'y cacher !", false, "info");
 }
 
 /* ---------- Zombies ---------- */
@@ -371,12 +350,12 @@ function spawnZombie(forceType) {
   const ind = document.createElement("div");
   ind.className = "indicator"; ind.textContent = "➤";
   gameEl.appendChild(ind);
-  const sideSpawn = !t.boss && Math.random() < 0.3;
+  spawnCount++;
   const z = {
     el, ind, type: t, hp: t.hp + (t.boss ? (wave - 5) * 3 : Math.floor((wave - 1) / 3)), maxHp: 0,
-    x: t.boss ? 50 : sideSpawn ? (Math.random() < 0.5 ? -18 - Math.random() * 14 : 118 + Math.random() * 14) : 10 + Math.random() * 80,
-    y: 34 + Math.random() * 30,
-    scale: 0.2 * t.scale, phase: Math.random() * Math.PI * 2,
+    x: t.boss || spawnCount === 1 ? 50 : 20 + Math.random() * 60,
+    y: 58,
+    scale: 0.4 * t.scale, phase: Math.random() * Math.PI * 2,
     state: "approach", cover: null, hideTimer: 0, coveredOnce: false,
     stagger: 0, spitTimer: 3 + Math.random() * 2, dead: false
   };
@@ -594,11 +573,6 @@ function loop(ts) {
   lastTime = ts;
   if (paused) return;
 
-  /* Le monde glisse à l'inverse du téléphone, en douceur */
-  orient.offX += (orient.targetX - orient.offX) * Math.min(1, dt * 9);
-  orient.offY += (orient.targetY - orient.offY) * Math.min(1, dt * 9);
-  world.style.transform = `translate(${orient.offX}px, ${orient.offY}px)`;
-
   elapsed += dt;
   const newWave = 1 + Math.floor(elapsed / 25);
   if (newWave !== wave) {
@@ -636,14 +610,15 @@ function loop(ts) {
     if (z.state === "toCover" && z.cover) {
       const dx = z.cover.x - z.x;
       z.x += Math.sign(dx) * Math.min(Math.abs(dx), 17 * dt);
-      z.scale += 0.05 * speedFactor * dt;
-      z.y += 1.1 * dt;
+      z.scale += 0.04 * speedFactor * dt;
+      z.y = 50 + z.scale * 19;
       if (Math.abs(dx) < 1.6) {
         z.state = "hiding"; z.hideTimer = 1.7 + Math.random() * 1.8; z.coveredOnce = true;
         z.el.classList.add("hiding");
       }
     } else if (z.state === "hiding") {
       z.hideTimer -= dt;
+      z.y = 50 + z.scale * 19;
       /* Il dépasse la tête d'un côté, puis de l'autre */
       const peek = Math.sin(elapsed * 2.6 + z.phase) > 0 ? 34 : -34;
       z.el.querySelector(".peek").style.transform = `translateX(${peek}%)`;
@@ -653,10 +628,11 @@ function loop(ts) {
         z.el.querySelector(".peek").style.transform = "";
       }
     } else {
-      const grow = 0.118 * speedFactor * dt;
+      const grow = 0.095 * speedFactor * dt;
       z.scale += grow;
-      z.x += Math.sin(z.phase) * 2.6 * dt + (50 - z.x) * 0.055 * dt;
-      z.y += grow * 25;
+      z.x += Math.sin(z.phase) * 2.2 * dt + (50 - z.x) * 0.045 * dt;
+      z.x = Math.max(12, Math.min(88, z.x));
+      z.y = 50 + z.scale * 19;
     }
     placeZombie(z);
 
@@ -697,7 +673,7 @@ function loop(ts) {
 
 /* ---------- Démarrage / fin ---------- */
 async function startWithCamera() {
-  initAudio(); requestOrientation();
+  initAudio();
   const err = $("camError"); err.style.display = "none";
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     err.innerHTML = "⚠️ La caméra n'est pas accessible ici. Le jeu doit être ouvert depuis un lien <b>https</b> (par exemple GitHub Pages) dans Safari ou Chrome, pas depuis un fichier. En attendant, essaie le mode sans caméra&nbsp;!";
@@ -716,7 +692,7 @@ async function startWithCamera() {
   }
 }
 function startDemo() {
-  initAudio(); requestOrientation();
+  initAudio();
   usingCamera = false;
   video.style.display = "none"; demoBg.style.display = "block";
   startGame(true);
@@ -727,11 +703,8 @@ function startGame(demo) {
   clearObstacles();
   if (demo) { addObstacle(24, 10, "🪵"); addObstacle(76, 13, "🌳"); }
   score = 0; kills = 0; shots = 0; hits = 0; health = 100; ammo = MAG; reloading = false; grenades = 3;
-  wave = 1; elapsed = 0; spawnTimer = 2600; combo = 0; comboTimer = 0; paused = false; bossSpawnedForWave = 0;
+  wave = 1; elapsed = 0; spawnTimer = 350; spawnCount = 0; placingObstacle = false; combo = 0; comboTimer = 0; paused = false; bossSpawnedForWave = 0;
   torchOn = false; $("darkness").style.display = "none";
-  orient.baseA = orient.lastA; orient.baseB = orient.lastB;
-  orient.targetX = orient.targetY = orient.offX = orient.offY = 0;
-  world.style.transform = "";
   $("bossWrap").style.display = "none";
   $("startScreen").style.display = "none";
   $("gameOverScreen").style.display = "none";
@@ -739,7 +712,7 @@ function startGame(demo) {
   hud.style.display = "block";
   playing = true; lastTime = performance.now();
   updateHUD(); showCombo(); banner("VAGUE 1");
-  if (!demo) setTimeout(() => { if (playing) floatText(innerWidth / 2, innerHeight * 0.3, "🌳 Vise un poteau ou un meuble + bouton 🌳 pour marquer une cachette", false, "info"); }, 600);
+  if (!demo) setTimeout(() => { if (playing) floatText(innerWidth / 2, innerHeight * 0.3, "🌳 Bouton 🌳 puis touche un poteau pour en faire une cachette", false, "info"); }, 600);
   cancelAnimationFrame(rafId); rafId = requestAnimationFrame(loop);
   try { if (document.documentElement.requestFullscreen && /Android/i.test(navigator.userAgent)) document.documentElement.requestFullscreen(); } catch(e){}
 }
@@ -784,7 +757,6 @@ $("clearObstaclesBtn").addEventListener("click", () => {
 $("reloadBtn").addEventListener("pointerdown", e => { e.stopPropagation(); reload(); });
 $("grenadeBtn").addEventListener("pointerdown", e => { e.stopPropagation(); throwGrenade(); });
 $("markBtn").addEventListener("pointerdown", e => { e.stopPropagation(); markObstacle(); });
-$("centerBtn").addEventListener("pointerdown", e => { e.stopPropagation(); recenter(); });
 $("torchBtn").addEventListener("pointerdown", e => {
   e.stopPropagation();
   torchOn = !torchOn;
@@ -793,6 +765,12 @@ $("torchBtn").addEventListener("pointerdown", e => {
 });
 $("soundBtn").addEventListener("pointerdown", e => { e.stopPropagation(); soundOn = !soundOn; $("soundBtn").textContent = soundOn ? "🔊" : "🔇"; });
 $("fireBtn").addEventListener("pointerdown", e => { e.stopPropagation(); e.preventDefault(); shoot(); });
+gameEl.addEventListener("pointerdown", e => {
+  if (!playing || paused || !placingObstacle) return;
+  if (e.target.closest("button") || e.target.closest(".screen")) return;
+  placingObstacle = false;
+  placeObstacleAt(e.clientX);
+});
 document.addEventListener("keydown", e => {
   if (e.code === "Space") { e.preventDefault(); shoot(); }
   if (e.code === "KeyR") reload();
