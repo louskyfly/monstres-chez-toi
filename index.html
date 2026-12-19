@@ -5,122 +5,148 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Monstres chez toi — jeu caméra</title>
+<title>Zombies chez toi — jeu caméra</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { height:100%; overflow:hidden; background:#05070d; font-family:-apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color:#fff; touch-action:none; overscroll-behavior:none; user-select:none; -webkit-user-select:none; }
   #game { position:fixed; inset:0; overflow:hidden; }
   #game.shake { animation:shake .35s; }
   @keyframes shake { 0%,100%{transform:translate(0,0)} 20%{transform:translate(-10px,4px)} 40%{transform:translate(9px,-5px)} 60%{transform:translate(-7px,-3px)} 80%{transform:translate(6px,4px)} }
-
   #video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:none; }
-  /* Fond de secours si pas de caméra : une pièce dessinée */
   #demoBg { position:absolute; inset:0; display:none; background:
-    radial-gradient(ellipse 70% 45% at 50% 32%, rgba(255,214,120,.20), transparent 70%),
-    linear-gradient(#2b3350 0%, #232a44 55%, #171c2e 56%, #10141f 100%); }
-  #demoBg::before { content:""; position:absolute; left:50%; top:14%; width:34vmin; height:42vmin; transform:translateX(-50%);
-    background:linear-gradient(#bfe3ff,#7fb6e8); border:1.2vmin solid #0d1120; border-radius:1vmin; box-shadow:0 0 8vmin rgba(150,200,255,.45); }
+    radial-gradient(ellipse 70% 45% at 50% 32%, rgba(255,214,120,.18), transparent 70%),
+    linear-gradient(#26304a 0%, #1e2740 55%, #141a2c 56%, #0d111d 100%); }
+  #demoBg::before { content:""; position:absolute; left:50%; top:12%; width:32vmin; height:40vmin; transform:translateX(-50%);
+    background:linear-gradient(#a8cdea,#6f9fc9); border:1.2vmin solid #0d1120; border-radius:1vmin; box-shadow:0 0 8vmin rgba(150,200,255,.4); }
   #demoBg::after { content:""; position:absolute; left:0; right:0; bottom:0; height:44%;
-    background:repeating-linear-gradient(90deg, rgba(255,255,255,.05) 0 2px, transparent 2px 14vmin),
-               linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.55)); transform:perspective(40vmin) rotateX(38deg); transform-origin:bottom; }
+    background:repeating-linear-gradient(90deg, rgba(255,255,255,.05) 0 2px, transparent 2px 14vmin), linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.55));
+    transform:perspective(40vmin) rotateX(38deg); transform-origin:bottom; }
+  /* Monde ancré dans la pièce : il bouge à l'inverse du téléphone */
+  #world { position:absolute; inset:0; z-index:2; will-change:transform; }
+  #darkness { position:absolute; inset:0; z-index:4; pointer-events:none; display:none;
+    background:radial-gradient(circle at 50% 50%, transparent 16vmin, rgba(0,0,0,.55) 30vmin, rgba(0,0,0,.93) 46vmin); }
   #vignette { position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.5) 100%); z-index:5; }
   #hurtFlash { position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse at center, transparent 40%, rgba(255,30,30,.55) 100%); opacity:0; z-index:6; transition:opacity .12s; }
+  #grenadeFlash { position:absolute; inset:0; background:#fff7d6; opacity:0; pointer-events:none; z-index:7; }
 
-  /* ---------- Monstres ---------- */
-  .monster { position:absolute; width:34vmin; height:34vmin; margin-left:-17vmin; margin-top:-17vmin; z-index:3; pointer-events:none; will-change:transform,left,top; filter:drop-shadow(0 2.5vmin 2vmin rgba(0,0,0,.55)); }
-  .monster .bob { width:100%; height:100%; animation:bob .55s ease-in-out infinite alternate; }
-  @keyframes bob { from{transform:translateY(-1.2vmin) rotate(-2deg)} to{transform:translateY(1.2vmin) rotate(2deg)} }
-  .monster.hit .bob { animation:hitShake .18s; }
-  @keyframes hitShake { 0%{transform:translateX(0)} 30%{transform:translateX(-2vmin) rotate(-5deg)} 70%{transform:translateX(2vmin) rotate(5deg)} 100%{transform:translateX(0)} }
-  .monster.dying { transition:transform .28s ease-in, opacity .28s; opacity:0; }
-  .hpbar { position:absolute; left:22%; right:22%; top:-4.5vmin; height:1.6vmin; background:rgba(0,0,0,.55); border-radius:1vmin; overflow:hidden; border:1px solid rgba(255,255,255,.35); }
-  .hpbar i { display:block; height:100%; background:linear-gradient(90deg,#ffcf3f,#7CFC66); border-radius:1vmin; transition:width .15s; }
+  /* Obstacles du décor marqués par le joueur */
+  .obstacle { position:absolute; top:0; bottom:0; transform:translateX(-50%); z-index:1; pointer-events:none;
+    background:linear-gradient(90deg, transparent, rgba(10,14,24,.28) 22%, rgba(10,14,24,.28) 78%, transparent);
+    border-left:2px dashed rgba(255,255,255,.4); border-right:2px dashed rgba(255,255,255,.4); }
+  .obstacle span { position:absolute; left:50%; bottom:12%; transform:translateX(-50%); font-size:4.5vmin; opacity:.9; text-shadow:0 2px 8px rgba(0,0,0,.8); }
+  .obstacle small { position:absolute; left:50%; bottom:6%; transform:translateX(-50%); font-size:11px; font-weight:800; letter-spacing:.08em; color:rgba(255,255,255,.75); text-shadow:0 1px 4px #000; }
 
-  .particle { position:absolute; width:2.2vmin; height:2.2vmin; border-radius:50%; z-index:7; pointer-events:none; }
-  .floatText { position:absolute; z-index:8; font-weight:900; font-size:5vmin; color:#ffd23f; text-shadow:0 2px 0 #7a4d00, 0 0 14px rgba(0,0,0,.6); transform:translate(-50%,-50%); pointer-events:none; animation:floatUp .8s ease-out forwards; white-space:nowrap; }
+  /* Zombies */
+  .zombie { position:absolute; width:30vmin; height:36vmin; margin-left:-15vmin; margin-top:-18vmin; pointer-events:none; will-change:transform,left,top; filter:drop-shadow(0 2.5vmin 2vmin rgba(0,0,0,.6)); }
+  .zombie .bob { width:100%; height:100%; animation:shamble .62s ease-in-out infinite alternate; transform-origin:50% 92%; }
+  @keyframes shamble { from{transform:translateY(-.8vmin) rotate(-3.2deg)} to{transform:translateY(.9vmin) rotate(3.2deg)} }
+  .zombie.hit .bob { animation:hitShake .18s; }
+  @keyframes hitShake { 0%{transform:translateX(0)} 30%{transform:translateX(-2vmin) rotate(-6deg)} 70%{transform:translateX(2vmin) rotate(6deg)} 100%{transform:translateX(0)} }
+  .zombie .peek { width:100%; height:100%; transition:transform .25s; }
+  .zombie.hiding { opacity:.62; }
+  .zombie.dying { transition:transform .4s ease-in, opacity .4s; opacity:0; }
+  .hpbar { position:absolute; left:20%; right:20%; top:-4.2vmin; height:1.6vmin; background:rgba(0,0,0,.55); border-radius:1vmin; overflow:hidden; border:1px solid rgba(255,255,255,.35); z-index:2; }
+  .hpbar i { display:block; height:100%; background:linear-gradient(90deg,#ff5d5d,#ffd23f); border-radius:1vmin; transition:width .15s; }
+  .drop { position:absolute; width:11vmin; height:11vmin; margin-left:-5.5vmin; margin-top:-5.5vmin; z-index:3; pointer-events:none;
+    display:flex; align-items:center; justify-content:center; font-size:7vmin; border-radius:50%;
+    background:radial-gradient(circle, rgba(255,255,255,.92), rgba(255,255,255,.25) 62%, transparent 72%);
+    animation:dropBob .5s ease-in-out infinite alternate; filter:drop-shadow(0 0 12px rgba(255,220,120,.9)); }
+  @keyframes dropBob { from{transform:translateY(-1vmin) scale(.94)} to{transform:translateY(1vmin) scale(1.06)} }
+  .indicator { position:absolute; z-index:9; width:44px; height:44px; margin:-22px 0 0 -22px; border-radius:50%; pointer-events:none;
+    background:rgba(200,30,30,.82); border:2px solid rgba(255,255,255,.8); color:#fff; font-size:21px; font-weight:900;
+    display:none; align-items:center; justify-content:center; animation:pulse .55s ease-in-out infinite alternate; }
+  @keyframes pulse { from{transform:scale(.88)} to{transform:scale(1.1)} }
+
+  .particle { position:absolute; width:2.2vmin; height:2.2vmin; border-radius:50%; z-index:8; pointer-events:none; }
+  .floatText { position:absolute; z-index:9; font-weight:900; font-size:5vmin; color:#ffd23f; text-shadow:0 2px 0 #7a4d00, 0 0 14px rgba(0,0,0,.6); transform:translate(-50%,-50%); pointer-events:none; animation:floatUp .85s ease-out forwards; white-space:nowrap; }
   .floatText.crit { color:#ff5d5d; font-size:6.5vmin; }
+  .floatText.info { color:#bfe9ff; font-size:4.2vmin; }
   @keyframes floatUp { from{opacity:1; margin-top:0} to{opacity:0; margin-top:-12vmin} }
-  #tracer { position:absolute; height:3px; background:linear-gradient(90deg, rgba(255,240,170,0), #fff3b0, #ffd23f); border-radius:3px; z-index:7; pointer-events:none; opacity:0; transform-origin:0 50%; box-shadow:0 0 10px #ffd23f; }
+  #tracer { position:absolute; height:3px; background:linear-gradient(90deg, rgba(255,240,170,0), #fff3b0, #ffd23f); border-radius:3px; z-index:8; pointer-events:none; opacity:0; transform-origin:0 50%; box-shadow:0 0 10px #ffd23f; }
 
-  /* ---------- Viseur et arme ---------- */
-  #crosshair { position:absolute; left:50%; top:50%; width:11vmin; height:11vmin; transform:translate(-50%,-50%); z-index:9; pointer-events:none; }
+  /* Viseur : on vise en déplaçant le téléphone */
+  #crosshair { position:absolute; left:50%; top:50%; width:11vmin; height:11vmin; transform:translate(-50%,-50%); z-index:10; pointer-events:none; transition:transform .1s; }
   #crosshair::before, #crosshair::after { content:""; position:absolute; background:rgba(255,255,255,.95); box-shadow:0 0 6px rgba(0,0,0,.8); }
   #crosshair::before { left:50%; top:0; width:2px; height:100%; transform:translateX(-50%); clip-path:polygon(0 0,100% 0,100% 32%,0 32%,0 68%,100% 68%,100% 100%,0 100%); }
   #crosshair::after { top:50%; left:0; height:2px; width:100%; transform:translateY(-50%); clip-path:polygon(0 0,32% 0,32% 100%,0 100%,68% 0,100% 0,100% 100%,68% 100%); }
   #crosshair .dot { position:absolute; left:50%; top:50%; width:1.4vmin; height:1.4vmin; border-radius:50%; background:#ffd23f; transform:translate(-50%,-50%); box-shadow:0 0 8px #ffd23f; }
-  #crosshair .ring { position:absolute; inset:18%; border:2px solid rgba(255,210,63,.85); border-radius:50%; box-shadow:0 0 8px rgba(0,0,0,.5) inset; }
-  #hitmarker { position:absolute; left:50%; top:50%; font-size:9vmin; font-weight:900; color:#ff4747; transform:translate(-50%,-50%) rotate(45deg); z-index:9; opacity:0; pointer-events:none; text-shadow:0 0 10px rgba(0,0,0,.7); }
-
+  #crosshair .ring { position:absolute; inset:18%; border:2px solid rgba(255,210,63,.85); border-radius:50%; }
+  #crosshair.locked { transform:translate(-50%,-50%) scale(.82); }
+  #crosshair.locked .ring { border-color:#ff4747; box-shadow:0 0 14px rgba(255,60,60,.9); }
+  #crosshair.locked .dot { background:#ff4747; box-shadow:0 0 10px #ff4747; }
+  #hitmarker { position:absolute; left:50%; top:50%; font-size:9vmin; font-weight:900; color:#ff4747; transform:translate(-50%,-50%) rotate(45deg); z-index:10; opacity:0; pointer-events:none; text-shadow:0 0 10px rgba(0,0,0,.7); }
   #gun { position:absolute; left:50%; bottom:-4vmin; width:52vmin; max-width:78vw; transform:translateX(-42%); z-index:8; pointer-events:none; filter:drop-shadow(0 -1vmin 3vmin rgba(0,0,0,.6)); transition:transform .06s; }
   #gun.recoil { transform:translateX(-42%) translateY(2.6vmin) rotate(-2.5deg); }
   #muzzle { position:absolute; left:50%; bottom:34vmin; width:16vmin; height:16vmin; transform:translate(-118%,0); z-index:8; pointer-events:none; opacity:0;
     background:radial-gradient(circle, #fff 0%, #ffe98a 30%, #ffb02e 55%, transparent 72%); clip-path:polygon(50% 0,62% 34%,100% 22%,70% 48%,100% 74%,64% 64%,56% 100%,44% 66%,8% 84%,32% 52%,0 30%,38% 38%); }
 
-  /* ---------- HUD ---------- */
-  #hud { position:absolute; inset:0; z-index:10; pointer-events:none; display:none; }
+  /* HUD */
+  #hud { position:absolute; inset:0; z-index:11; pointer-events:none; display:none; }
   .hudTop { position:absolute; top:calc(env(safe-area-inset-top) + 10px); left:12px; right:12px; display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
   .chip { background:rgba(5,10,22,.62); border:1px solid rgba(255,255,255,.22); border-radius:14px; padding:7px 13px; backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
   .chip small { display:block; font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:#9fd0ff; font-weight:700; }
   .chip b { font-size:22px; line-height:1.05; }
-  #healthWrap { width:34vw; max-width:230px; }
+  #healthWrap { width:32vw; max-width:220px; }
   #healthBar { height:12px; background:rgba(255,255,255,.18); border-radius:8px; overflow:hidden; margin-top:4px; }
   #healthFill { height:100%; width:100%; background:linear-gradient(90deg,#37e08b,#b6f34d); border-radius:8px; transition:width .25s, background .25s; }
-  #ammoChip { position:absolute; right:14px; bottom:calc(env(safe-area-inset-bottom) + 118px); text-align:center; }
+  #bossWrap { position:absolute; left:50%; top:calc(env(safe-area-inset-top) + 74px); transform:translateX(-50%); width:min(72vw,520px); display:none; text-align:center; }
+  #bossWrap small { font-weight:900; letter-spacing:.18em; color:#ff8a8a; text-shadow:0 2px 6px #000; }
+  #bossBar { height:14px; margin-top:4px; background:rgba(0,0,0,.6); border:1px solid rgba(255,120,120,.7); border-radius:9px; overflow:hidden; }
+  #bossFill { height:100%; width:100%; background:linear-gradient(90deg,#c81e1e,#ff7a3c); transition:width .2s; }
+  #ammoChip { position:absolute; right:14px; bottom:calc(env(safe-area-inset-bottom) + 196px); text-align:center; }
   #ammoChip b { font-size:30px; }
   #ammoChip.reloading b { color:#ffd23f; }
-  #combo { position:absolute; left:50%; top:16%; transform:translateX(-50%); font-size:6vmin; font-weight:900; color:#ffd23f; text-shadow:0 3px 0 rgba(0,0,0,.45), 0 0 22px rgba(255,180,0,.5); opacity:0; transition:opacity .2s; white-space:nowrap; }
-  #waveBanner { position:absolute; left:50%; top:38%; transform:translate(-50%,-50%) scale(.8); font-size:11vmin; font-weight:900; letter-spacing:.02em; color:#fff; text-shadow:0 4px 0 rgba(0,0,0,.4), 0 0 34px rgba(80,170,255,.8); opacity:0; pointer-events:none; white-space:nowrap; }
+  #combo { position:absolute; left:50%; top:15%; transform:translateX(-50%); font-size:6vmin; font-weight:900; color:#ffd23f; text-shadow:0 3px 0 rgba(0,0,0,.45), 0 0 22px rgba(255,180,0,.5); opacity:0; transition:opacity .2s; white-space:nowrap; }
+  #waveBanner { position:absolute; left:50%; top:38%; transform:translate(-50%,-50%) scale(.8); font-size:10vmin; font-weight:900; color:#fff; text-shadow:0 4px 0 rgba(0,0,0,.4), 0 0 34px rgba(120,220,90,.85); opacity:0; pointer-events:none; white-space:nowrap; text-align:center; }
   #waveBanner.show { animation:banner 1.8s ease-out forwards; }
   @keyframes banner { 0%{opacity:0; transform:translate(-50%,-50%) scale(.7)} 18%{opacity:1; transform:translate(-50%,-50%) scale(1.05)} 30%{transform:translate(-50%,-50%) scale(1)} 78%{opacity:1} 100%{opacity:0; transform:translate(-50%,-58%) scale(1)} }
-
-  .sideBtns { position:absolute; right:14px; bottom:calc(env(safe-area-inset-bottom) + 16px); display:flex; flex-direction:column; align-items:center; gap:12px; pointer-events:auto; }
-  .roundBtn { width:62px; height:62px; border-radius:50%; border:2px solid rgba(255,255,255,.55); background:rgba(10,16,30,.55); color:#fff; font-size:24px; display:flex; align-items:center; justify-content:center; backdrop-filter:blur(4px); cursor:pointer; }
+  .sideBtns { position:absolute; right:14px; bottom:calc(env(safe-area-inset-bottom) + 16px); display:flex; flex-direction:column; align-items:center; gap:11px; pointer-events:auto; }
+  .leftBtns { position:absolute; left:12px; bottom:calc(env(safe-area-inset-bottom) + 16px); display:flex; flex-direction:column; gap:11px; pointer-events:auto; }
+  .roundBtn { position:relative; width:60px; height:60px; border-radius:50%; border:2px solid rgba(255,255,255,.55); background:rgba(10,16,30,.55); color:#fff; font-size:23px; display:flex; align-items:center; justify-content:center; backdrop-filter:blur(4px); cursor:pointer; }
   .roundBtn:active { transform:scale(.93); }
-  #fireBtn { width:96px; height:96px; font-size:19px; font-weight:900; letter-spacing:.06em; background:radial-gradient(circle at 35% 30%, #ff8a5c, #e63b2e 65%, #b81f14); border:3px solid rgba(255,255,255,.75); box-shadow:0 8px 26px rgba(230,59,46,.55); }
+  .roundBtn .count { position:absolute; top:-5px; right:-5px; min-width:24px; height:24px; padding:0 5px; border-radius:12px; background:#ffd23f; color:#14100a; font-size:14px; font-weight:900; display:flex; align-items:center; justify-content:center; }
+  .roundBtn.off { opacity:.45; }
+  #fireBtn { width:98px; height:98px; font-size:20px; font-weight:900; letter-spacing:.06em; background:radial-gradient(circle at 35% 30%, #ff8a5c, #e63b2e 65%, #b81f14); border:3px solid rgba(255,255,255,.75); box-shadow:0 8px 26px rgba(230,59,46,.55); }
   #fireBtn:active { transform:scale(.92); }
-  #pauseBtn { position:absolute; left:12px; bottom:calc(env(safe-area-inset-bottom) + 16px); pointer-events:auto; }
 
-  /* ---------- Écrans ---------- */
-  .screen { position:absolute; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px; background:radial-gradient(ellipse at 50% 30%, rgba(38,64,120,.88), rgba(4,7,14,.94) 75%); }
+  /* Écrans */
+  .screen { position:absolute; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:22px; overflow-y:auto;
+    background:radial-gradient(ellipse at 50% 28%, rgba(34,74,44,.9), rgba(4,9,6,.95) 78%); }
   .screen h1 { font-size:clamp(34px,9vmin,64px); font-weight:900; line-height:1.02; text-shadow:0 4px 0 rgba(0,0,0,.35); }
-  .screen h1 .yellow { color:#ffd23f; }
-  .screen p { margin:14px 0 4px; font-size:clamp(15px,3.6vmin,19px); color:#d7e6ff; max-width:560px; line-height:1.45; }
-  .howto { display:flex; gap:10px; margin:20px 0 6px; flex-wrap:wrap; justify-content:center; }
-  .howto div { background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.18); border-radius:16px; padding:12px 16px; font-size:14px; max-width:170px; }
-  .howto div b { display:block; font-size:24px; margin-bottom:5px; }
-  .bigBtn { margin-top:20px; border:none; cursor:pointer; font-size:clamp(18px,4.5vmin,23px); font-weight:900; color:#14100a; background:linear-gradient(180deg,#ffe066,#ffb02e); padding:17px 34px; border-radius:999px; box-shadow:0 10px 30px rgba(255,176,46,.45); }
+  .screen h1 .green { color:#8be34d; }
+  .screen p { margin:13px 0 4px; font-size:clamp(15px,3.6vmin,19px); color:#dcf2d2; max-width:580px; line-height:1.45; }
+  .howto { display:flex; gap:9px; margin:18px 0 4px; flex-wrap:wrap; justify-content:center; }
+  .howto div { background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.18); border-radius:16px; padding:11px 14px; font-size:13.5px; max-width:172px; line-height:1.4; }
+  .howto div b { display:block; font-size:23px; margin-bottom:5px; }
+  .bigBtn { margin-top:19px; border:none; cursor:pointer; font-size:clamp(18px,4.5vmin,23px); font-weight:900; color:#101a08; background:linear-gradient(180deg,#b8f26d,#5fbf2e); padding:17px 32px; border-radius:999px; box-shadow:0 10px 30px rgba(110,220,70,.4); }
   .bigBtn:active { transform:scale(.96); }
-  .ghostBtn { margin-top:13px; background:none; border:2px solid rgba(255,255,255,.4); color:#fff; font-size:16px; font-weight:700; padding:12px 24px; border-radius:999px; cursor:pointer; }
+  .ghostBtn { margin-top:12px; background:none; border:2px solid rgba(255,255,255,.4); color:#fff; font-size:16px; font-weight:700; padding:12px 24px; border-radius:999px; cursor:pointer; }
   .ghostBtn:active { transform:scale(.96); }
-  #camError { display:none; margin-top:16px; background:rgba(255,70,70,.16); border:1px solid rgba(255,110,110,.6); color:#ffd7d7; border-radius:14px; padding:12px 16px; font-size:14.5px; max-width:520px; line-height:1.45; }
-  #bestScore { margin-top:16px; color:#9fd0ff; font-weight:700; }
-  #gameOverScreen { display:none; }
-  #finalScore { font-size:clamp(44px,13vmin,84px); font-weight:900; color:#ffd23f; line-height:1; margin-top:10px; }
-  .miniMonster { width:19vmin; max-width:130px; animation:bob .55s ease-in-out infinite alternate; filter:drop-shadow(0 2vmin 2vmin rgba(0,0,0,.5)); }
-  #pauseScreen { display:none; background:rgba(4,7,14,.78); }
+  #camError { display:none; margin-top:15px; background:rgba(255,70,70,.16); border:1px solid rgba(255,110,110,.6); color:#ffd7d7; border-radius:14px; padding:12px 16px; font-size:14.5px; max-width:520px; line-height:1.45; }
+  #bestScore { margin-top:15px; color:#b8e69a; font-weight:700; }
+  #gameOverScreen, #pauseScreen { display:none; }
+  #pauseScreen { background:rgba(4,9,6,.82); }
+  #finalScore { font-size:clamp(44px,13vmin,84px); font-weight:900; color:#8be34d; line-height:1; margin-top:10px; }
+  .miniZombie { width:17vmin; max-width:115px; animation:shamble .62s ease-in-out infinite alternate; filter:drop-shadow(0 2vmin 2vmin rgba(0,0,0,.5)); }
 </style>
 </head>
 <body>
 <div id="game">
   <div id="demoBg"></div>
   <video id="video" playsinline muted autoplay></video>
+  <div id="world"></div>
+  <div id="darkness"></div>
   <div id="vignette"></div>
   <div id="hurtFlash"></div>
+  <div id="grenadeFlash"></div>
   <div id="tracer"></div>
-
   <div id="crosshair"><span class="ring"></span><span class="dot"></span></div>
   <div id="hitmarker">+</div>
   <div id="muzzle"></div>
-
-  <!-- Blaster dessiné en SVG, vu à la première personne -->
   <svg id="gun" viewBox="0 0 400 300" aria-hidden="true">
     <defs>
-      <linearGradient id="gunBody" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#5b6b82"/><stop offset=".45" stop-color="#2e3a4d"/><stop offset="1" stop-color="#151d2b"/>
-      </linearGradient>
-      <linearGradient id="gunAccent" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0" stop-color="#ffd23f"/><stop offset="1" stop-color="#ff8a2e"/>
-      </linearGradient>
+      <linearGradient id="gunBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b6b82"/><stop offset=".45" stop-color="#2e3a4d"/><stop offset="1" stop-color="#151d2b"/></linearGradient>
+      <linearGradient id="gunAccent" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffd23f"/><stop offset="1" stop-color="#ff8a2e"/></linearGradient>
     </defs>
     <polygon points="168,300 196,120 232,120 268,300" fill="url(#gunBody)"/>
     <polygon points="196,120 205,38 225,38 232,120" fill="#3c4a61"/>
@@ -133,9 +159,7 @@
     <polygon points="150,300 176,205 196,215 190,300" fill="#232f42"/>
     <polygon points="268,300 246,205 232,215 238,300" fill="#232f42"/>
     <rect x="188" y="252" width="52" height="16" rx="8" fill="#101725"/>
-    <rect x="196" y="256" width="8" height="8" rx="2" fill="#37e08b"/>
-    <rect x="210" y="256" width="8" height="8" rx="2" fill="#37e08b"/>
-    <rect x="224" y="256" width="8" height="8" rx="2" fill="#37e08b"/>
+    <rect x="196" y="256" width="8" height="8" rx="2" fill="#37e08b"/><rect x="210" y="256" width="8" height="8" rx="2" fill="#37e08b"/><rect x="224" y="256" width="8" height="8" rx="2" fill="#37e08b"/>
   </svg>
 
   <div id="hud">
@@ -144,25 +168,33 @@
       <div class="chip"><small>Vague</small><b id="waveVal">1</b></div>
       <div class="chip"><small>Score</small><b id="scoreVal">0</b></div>
     </div>
+    <div id="bossWrap"><small>☠️ BOSS ZOMBIE</small><div id="bossBar"><div id="bossFill"></div></div></div>
     <div id="combo"></div>
     <div id="waveBanner">VAGUE 1</div>
     <div class="chip" id="ammoChip"><small>Munitions</small><b><span id="ammoVal">15</span><span style="font-size:16px;color:#9fd0ff"> / 15</span></b></div>
-    <button class="roundBtn" id="pauseBtn" aria-label="Pause">❚❚</button>
+    <div class="leftBtns">
+      <button class="roundBtn" id="pauseBtn" aria-label="Pause">❚❚</button>
+      <button class="roundBtn" id="torchBtn" aria-label="Lampe torche">🔦</button>
+      <button class="roundBtn" id="markBtn" aria-label="Marquer un obstacle du décor">🌳</button>
+      <button class="roundBtn" id="centerBtn" aria-label="Recentrer la visée">◎</button>
+    </div>
     <div class="sideBtns">
       <button class="roundBtn" id="soundBtn" aria-label="Son">🔊</button>
+      <button class="roundBtn" id="grenadeBtn" aria-label="Grenade">💣<span class="count" id="grenadeCount">3</span></button>
       <button class="roundBtn" id="reloadBtn" aria-label="Recharger">↻</button>
       <button class="roundBtn" id="fireBtn">TIR</button>
     </div>
   </div>
 
   <div class="screen" id="startScreen">
-    <div class="miniMonster" id="startMonster"></div>
-    <h1>MONSTRES<br><span class="yellow">CHEZ TOI</span></h1>
-    <p>Ta caméra filme ta vraie pièce… et des monstres arrivent droit sur toi. Vise-les et tire avant qu'ils te touchent&nbsp;!</p>
+    <div class="miniZombie" id="startZombie"></div>
+    <h1>ZOMBIES<br><span class="green">CHEZ TOI</span></h1>
+    <p>Ta caméra filme ta vraie pièce… et les zombies arrivent. Ils se cachent derrière ton décor, alors bouge, vise, et ne les laisse pas t'approcher&nbsp;!</p>
     <div class="howto">
-      <div><b>📷</b>Bouge ton téléphone ou ton iPad pour viser avec le viseur au centre</div>
-      <div><b>🎯</b>Bouton <b style="display:inline;font-size:14px">TIR</b>, ou touche directement un monstre pour tirer dessus</div>
-      <div><b>💥</b>Tir dans la tête = dégâts doublés. Recharge avec ↻</div>
+      <div><b>📱</b><b style="display:inline;font-size:13.5px">Déplace ton téléphone</b> pour viser : le viseur reste au centre, les zombies restent dans ta pièce</div>
+      <div><b>🎯</b>Un seul bouton pour tirer : <b style="display:inline;font-size:13.5px">TIR</b>. Toucher l'écran ne tire pas</div>
+      <div><b>🌳</b>Vise un poteau, un arbre, un meuble et appuie sur 🌳 : les zombies se cacheront derrière</div>
+      <div><b>💣🔦</b>Grenades pour les groupes, lampe torche pour le mode nuit, boss toutes les 5 vagues</div>
     </div>
     <button class="bigBtn" id="startCamBtn">📷 JOUER AVEC MA CAMÉRA</button>
     <button class="ghostBtn" id="startDemoBtn">Essayer sans caméra</button>
@@ -172,12 +204,14 @@
 
   <div class="screen" id="pauseScreen">
     <h1>PAUSE</h1>
+    <p>🌳 Marquer un obstacle : vise un poteau ou un meuble avec le viseur, puis appuie sur 🌳 pendant la partie.<br>◎ Recentrer si la visée a dérivé.</p>
     <button class="bigBtn" id="resumeBtn">▶ CONTINUER</button>
+    <button class="ghostBtn" id="clearObstaclesBtn">Effacer les obstacles marqués</button>
     <button class="ghostBtn" id="quitBtn">Recommencer à zéro</button>
   </div>
 
   <div class="screen" id="gameOverScreen">
-    <h1>LES MONSTRES<br><span class="yellow">T'ONT EU&nbsp;!</span></h1>
+    <h1>LES ZOMBIES<br><span class="green">T'ONT EU&nbsp;!</span></h1>
     <p>Ton score</p>
     <div id="finalScore">0</div>
     <p id="finalStats"></p>
@@ -189,53 +223,53 @@
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
-const gameEl = $("game"), video = $("video"), demoBg = $("demoBg"), hud = $("hud");
+const gameEl = $("game"), world = $("world"), video = $("video"), demoBg = $("demoBg"), hud = $("hud");
 
-/* ---------- Dessin des monstres (SVG généré, aucun fichier externe) ---------- */
-function monsterSVG(c) {
-  const eyes = c.eyes === 1
-    ? `<circle cx="100" cy="82" r="26" fill="#fff"/><circle cx="100" cy="86" r="12" fill="#14100a"/><circle cx="105" cy="80" r="4" fill="#fff"/>`
-    : c.eyes === 3
-    ? `<circle cx="72" cy="76" r="15" fill="#fff"/><circle cx="72" cy="79" r="7" fill="#14100a"/>
-       <circle cx="128" cy="76" r="15" fill="#fff"/><circle cx="128" cy="79" r="7" fill="#14100a"/>
-       <circle cx="100" cy="52" r="12" fill="#fff"/><circle cx="100" cy="55" r="6" fill="#14100a"/>`
-    : `<circle cx="74" cy="80" r="17" fill="#fff"/><circle cx="76" cy="84" r="8" fill="#14100a"/><circle cx="79" cy="79" r="3" fill="#fff"/>
-       <circle cx="126" cy="80" r="17" fill="#fff"/><circle cx="124" cy="84" r="8" fill="#14100a"/><circle cx="127" cy="79" r="3" fill="#fff"/>`;
-  return `<svg viewBox="0 0 200 200" width="100%" height="100%" aria-hidden="true">
-    <ellipse cx="100" cy="186" rx="52" ry="10" fill="rgba(0,0,0,.35)"/>
-    <path d="M38 118 Q6 108 12 78 Q30 92 40 84 Q34 112 52 124 Z" fill="${c.dark}"/>
-    <path d="M162 118 Q194 108 188 78 Q170 92 160 84 Q166 112 148 124 Z" fill="${c.dark}"/>
-    <path d="M58 34 Q44 6 62 2 Q72 20 76 34 Z" fill="#f4e3c1"/>
-    <path d="M142 34 Q156 6 138 2 Q128 20 124 34 Z" fill="#f4e3c1"/>
-    <path d="M100 22 C146 22 168 62 166 112 C164 158 140 186 100 186 C60 186 36 158 34 112 C32 62 54 22 100 22 Z" fill="${c.body}"/>
-    <ellipse cx="100" cy="146" rx="38" ry="34" fill="${c.belly}" opacity=".85"/>
-    <circle cx="56" cy="58" r="7" fill="${c.dark}" opacity=".55"/><circle cx="148" cy="70" r="9" fill="${c.dark}" opacity=".55"/>
-    <circle cx="140" cy="40" r="5" fill="${c.dark}" opacity=".55"/>
-    ${eyes}
-    <path d="M62 122 Q100 148 138 122 Q132 152 100 154 Q68 152 62 122 Z" fill="#3a0d12"/>
-    <polygon points="74,128 84,128 79,142" fill="#fff"/><polygon points="94,133 106,133 100,148" fill="#fff"/>
-    <polygon points="116,128 126,128 121,142" fill="#fff"/>
-    <polygon points="84,152 94,152 89,141" fill="#fff"/><polygon points="108,152 118,152 113,141" fill="#fff"/>
-    <path d="M52 178 l-6 14 M66 182 l-2 14 M134 182 l2 14 M148 178 l6 14" stroke="${c.dark}" stroke-width="7" stroke-linecap="round"/>
+/* ---------- Zombies dessinés en SVG ---------- */
+function zombieSVG(c) {
+  return `<svg viewBox="0 0 200 240" width="100%" height="100%" aria-hidden="true">
+    <ellipse cx="100" cy="230" rx="50" ry="9" fill="rgba(0,0,0,.4)"/>
+    <path d="M72 158 L64 218 L86 218 L94 168 Z" fill="${c.pants}"/>
+    <path d="M128 158 L138 218 L116 218 L108 168 Z" fill="${c.pants}"/>
+    <ellipse cx="72" cy="222" rx="16" ry="7" fill="#1c1c22"/><ellipse cx="132" cy="222" rx="16" ry="7" fill="#1c1c22"/>
+    <path d="M58 78 Q100 62 142 78 L150 162 Q100 176 50 162 Z" fill="${c.shirt}"/>
+    <path d="M84 118 l14 16 l-18 4 Z M118 96 l10 20 l-16 -2 Z" fill="${c.skin}" opacity=".8"/>
+    <path d="M60 84 Q22 96 14 128 Q30 136 44 122 Q58 108 68 100 Z" fill="${c.shirt}"/>
+    <path d="M140 84 Q178 96 186 128 Q170 136 156 122 Q142 108 132 100 Z" fill="${c.shirt}"/>
+    <circle cx="20" cy="132" r="14" fill="${c.skin}"/><circle cx="180" cy="132" r="14" fill="${c.skin}"/>
+    <path d="M8 140 l-4 12 M20 146 l0 13 M32 140 l5 11 M168 140 l-5 11 M180 146 l0 13 M192 140 l4 12" stroke="${c.skin}" stroke-width="6" stroke-linecap="round"/>
+    <rect x="88" y="56" width="24" height="24" rx="7" fill="${c.skin}"/>
+    <path d="M100 4 C132 4 146 28 144 54 C142 82 126 96 100 96 C74 96 58 82 56 54 C54 28 68 4 100 4 Z" fill="${c.skin}"/>
+    <path d="M58 34 Q66 6 100 4 Q134 6 142 34 Q124 20 104 26 Q78 18 58 34 Z" fill="${c.hair}"/>
+    <circle cx="80" cy="52" r="10" fill="#f4f1d8"/><circle cx="82" cy="55" r="4.5" fill="#57150f"/>
+    <circle cx="120" cy="52" r="10" fill="#f4f1d8"/><circle cx="118" cy="55" r="4.5" fill="#57150f"/>
+    <path d="M66 40 l24 6 M134 40 l-24 6" stroke="${c.hair}" stroke-width="5" stroke-linecap="round"/>
+    <path d="M78 78 Q100 90 124 76 Q120 94 100 95 Q82 94 78 78 Z" fill="#3d0d10"/>
+    <polygon points="86,81 94,83 90,91" fill="#e8e3c8"/><polygon points="104,83 112,81 108,91" fill="#e8e3c8"/>
+    <circle cx="64" cy="68" r="6" fill="#6d8f4e" opacity=".7"/><circle cx="136" cy="66" r="5" fill="#6d8f4e" opacity=".7"/>
+    <path d="M126 30 q8 10 2 20" stroke="#7a1f1f" stroke-width="4" fill="none" stroke-linecap="round"/>
   </svg>`;
 }
 const TYPES = [
-  { name:"Glouton",  body:"#57c93f", dark:"#2f7d22", belly:"#c9f2a8", eyes:2, hp:2, speed:1.0,  scale:1.0,  dmg:10, pts:100, weight:44 },
-  { name:"Fonceur",  body:"#3fa9f5", dark:"#1f6db3", belly:"#c4e7ff", eyes:1, hp:1, speed:1.75, scale:0.72, dmg:8,  pts:150, weight:26 },
-  { name:"Triclope", body:"#a259e6", dark:"#6b32a3", belly:"#e3ccff", eyes:3, hp:3, speed:0.85, scale:1.05, dmg:14, pts:200, weight:20 },
-  { name:"Gros Bras",body:"#f0524a", dark:"#a32b24", belly:"#ffc9b8", eyes:2, hp:7, speed:0.55, scale:1.45, dmg:25, pts:400, weight:10 }
+  { name:"Zombie",        skin:"#8fbf6a", shirt:"#5b6b7a", pants:"#3a3f4a", hair:"#2c2c30", hp:3,  speed:0.92, scale:1.0,  dmg:12, pts:100, weight:46 },
+  { name:"Coureur",       skin:"#a8c66c", shirt:"#c93b32", pants:"#22242c", hair:"#141416", hp:2,  speed:1.72, scale:0.9,  dmg:10, pts:150, weight:25 },
+  { name:"Zombie toxique",skin:"#6fbf73", shirt:"#6b32a3", pants:"#2e2a3a", hair:"#1d3a1d", hp:4,  speed:0.8,  scale:1.02, dmg:14, pts:220, weight:19, spitter:true },
+  { name:"Brute",         skin:"#7da95c", shirt:"#33383f", pants:"#24262c", hair:"#101012", hp:11, speed:0.52, scale:1.42, dmg:28, pts:500, weight:10 }
 ];
-$("startMonster").innerHTML = monsterSVG(TYPES[0]);
+const BOSS = { name:"Boss zombie", skin:"#74975a", shirt:"#5c1f1f", pants:"#1c1c22", hair:"#0c0c0e", hp:34, speed:0.42, scale:1.9, dmg:40, pts:2500, weight:0, boss:true };
+$("startZombie").innerHTML = zombieSVG(TYPES[0]);
 
-/* ---------- Sons synthétisés (aucun fichier) ---------- */
+/* ---------- Sons synthétisés ---------- */
 let audioCtx = null, soundOn = true;
 function initAudio() { if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){} } if (audioCtx && audioCtx.state === "suspended") audioCtx.resume(); }
-function tone(freqA, freqB, dur, type, vol) {
+function tone(freqA, freqB, dur, type, vol, pan) {
   if (!audioCtx || !soundOn) return;
   const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime;
-  o.type = type; o.frequency.setValueAtTime(freqA, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, freqB), t + dur);
+  o.type = type; o.frequency.setValueAtTime(freqA, t); o.frequency.exponentialRampToValueAtTime(Math.max(28, freqB), t + dur);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t + dur);
+  let out = g;
+  if (pan && audioCtx.createStereoPanner) { const p = audioCtx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p); out = p; }
+  o.connect(g); out.connect(audioCtx.destination); o.start(t); o.stop(t + dur);
 }
 function noiseBurst(dur, vol, freq) {
   if (!audioCtx || !soundOn) return;
@@ -247,74 +281,167 @@ function noiseBurst(dur, vol, freq) {
   src.connect(f).connect(g).connect(audioCtx.destination); src.start();
 }
 const sShoot  = () => { noiseBurst(.14, .5, 2600); tone(720, 110, .13, "square", .16); };
-const sHit    = () => tone(220, 90, .1, "triangle", .3);
-const sKill   = () => { tone(520, 60, .35, "sawtooth", .22); noiseBurst(.25, .3, 900); };
+const sHit    = () => tone(200, 80, .1, "triangle", .3);
+const sKill   = () => { tone(420, 55, .38, "sawtooth", .22); noiseBurst(.25, .3, 800); };
 const sHurt   = () => { tone(130, 55, .3, "sawtooth", .35); noiseBurst(.2, .35, 600); };
 const sReload = () => { tone(300, 500, .07, "square", .15); setTimeout(() => tone(500, 300, .07, "square", .15), 320); setTimeout(() => tone(700, 900, .08, "square", .18), 780); };
 const sEmpty  = () => tone(900, 700, .05, "square", .12);
-const sGrowl  = () => tone(85 + Math.random() * 40, 55, .5, "sawtooth", .07);
+const sBoom   = () => { noiseBurst(.7, .8, 420); tone(110, 34, .65, "sine", .55); };
+const sPickup = () => { tone(660, 990, .14, "triangle", .25); setTimeout(() => tone(990, 1320, .16, "triangle", .22), 110); };
+const sGroan  = pan => tone(78 + Math.random() * 42, 50, .55, "sawtooth", .075, pan);
+const sSpit   = () => tone(900, 240, .28, "sine", .18);
 
-/* ---------- État du jeu ---------- */
+/* ---------- État ---------- */
 const MAG = 15;
-let playing = false, paused = false, stream = null, usingCamera = false;
-let monsters = [], score = 0, kills = 0, health = 100, ammo = MAG, reloading = false;
-let wave = 1, elapsed = 0, spawnTimer = 0, lastShot = 0, combo = 0, comboTimer = 0, lastTime = 0, rafId = null;
-let best = +(localStorage.getItem("monstres-ar-best") || 0);
+let playing = false, paused = false, stream = null, usingCamera = false, torchOn = false;
+let zombies = [], obstacles = [], drops = [];
+let score = 0, kills = 0, shots = 0, hits = 0, health = 100, ammo = MAG, reloading = false, grenades = 3;
+let wave = 1, elapsed = 0, spawnTimer = 0, lastShot = 0, combo = 0, comboTimer = 0, lastTime = 0, rafId = null, bossSpawnedForWave = 0;
+let best = Math.max(+(localStorage.getItem("zombies-chez-toi-best") || 0), +(localStorage.getItem("monstres-ar-best") || 0));
 if (best > 0) $("bestScore").textContent = "🏆 Ton meilleur score : " + best;
 
+/* Visée en déplaçant le téléphone : le monde reste ancré dans la pièce */
+const orient = { baseA:null, baseB:null, lastA:null, lastB:null, targetX:0, targetY:0, offX:0, offY:0, active:false };
+window.addEventListener("deviceorientation", e => {
+  if (e.alpha === null || e.alpha === undefined) return;
+  orient.lastA = e.alpha; orient.lastB = e.beta;
+  if (!playing || paused) return;
+  if (orient.baseA === null) { orient.baseA = e.alpha; orient.baseB = e.beta; }
+  let dA = e.alpha - orient.baseA;
+  while (dA > 180) dA -= 360; while (dA < -180) dA += 360;
+  const dB = (e.beta || 0) - (orient.baseB || 0);
+  orient.active = true;
+  orient.targetX = Math.max(-innerWidth * 1.1, Math.min(innerWidth * 1.1, dA * innerWidth / 52));
+  orient.targetY = Math.max(-innerHeight * 0.55, Math.min(innerHeight * 0.55, -dB * innerHeight / 52));
+});
+async function requestOrientation() {
+  try {
+    if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function")
+      await DeviceOrientationEvent.requestPermission();
+  } catch(e) {}
+  orient.baseA = orient.lastA; orient.baseB = orient.lastB;
+}
+function recenter() {
+  orient.baseA = orient.lastA; orient.baseB = orient.lastB;
+  orient.targetX = 0; orient.targetY = 0;
+  floatText(innerWidth / 2, innerHeight * 0.34, "◎ Visée recentrée", false, "info");
+}
+
+/* ---------- Obstacles du décor ---------- */
+function addObstacle(worldX, widthPct, icon) {
+  const el = document.createElement("div");
+  el.className = "obstacle";
+  el.style.left = worldX + "%"; el.style.width = widthPct + "%";
+  el.innerHTML = `<span>${icon || "🌳"}</span><small>CACHETTE</small>`;
+  world.appendChild(el);
+  const ob = { x: worldX, width: widthPct, el };
+  obstacles.push(ob);
+  return ob;
+}
+function clearObstacles() { obstacles.forEach(o => o.el.remove()); obstacles = []; }
+function markObstacle() {
+  if (!playing || paused) return;
+  const worldX = 50 - orient.offX / innerWidth * 100;
+  const near = obstacles.find(o => Math.abs(o.x - worldX) < 7);
+  if (near) {
+    near.el.remove(); obstacles = obstacles.filter(o => o !== near);
+    zombies.forEach(z => { if (z.cover === near) { z.cover = null; z.state = "approach"; } });
+    floatText(innerWidth / 2, innerHeight * 0.34, "Cachette retirée", false, "info");
+    return;
+  }
+  if (obstacles.length >= 4) { floatText(innerWidth / 2, innerHeight * 0.34, "4 cachettes max ! Vise-en une pour la retirer", false, "info"); return; }
+  addObstacle(worldX, 11, "🌳");
+  tone(520, 780, .16, "triangle", .2);
+  floatText(innerWidth / 2, innerHeight * 0.34, "🌳 Cachette marquée : les zombies vont s'y cacher !", false, "info");
+}
+
+/* ---------- Zombies ---------- */
 function pickType() {
-  const pool = TYPES.filter((t, i) => wave >= 2 || i < 2).filter((t, i) => wave >= 3 || t.name !== "Gros Bras");
+  const pool = TYPES.filter(t => wave >= 2 || (t.name !== "Zombie toxique" && t.name !== "Brute")).filter(t => wave >= 3 || t.name !== "Brute");
   let total = pool.reduce((s, t) => s + t.weight, 0), r = Math.random() * total;
   for (const t of pool) { r -= t.weight; if (r <= 0) return t; }
   return pool[0];
 }
-function spawnMonster() {
-  const t = pickType();
+function spawnZombie(forceType) {
+  const t = forceType || pickType();
   const el = document.createElement("div");
-  el.className = "monster";
-  el.innerHTML = `<div class="hpbar"><i style="width:100%"></i></div><div class="bob">${monsterSVG(t)}</div>`;
-  gameEl.appendChild(el);
-  const m = {
-    el, type: t, hp: t.hp + Math.floor((wave - 1) / 3), maxHp: 0,
-    x: 14 + Math.random() * 72, y: 30 + Math.random() * 34,
-    scale: 0.22 * t.scale, phase: Math.random() * Math.PI * 2, dead: false
+  el.className = "zombie";
+  el.innerHTML = `<div class="hpbar"><i style="width:100%"></i></div><div class="bob"><div class="peek">${zombieSVG(t)}</div></div>`;
+  world.appendChild(el);
+  const ind = document.createElement("div");
+  ind.className = "indicator"; ind.textContent = "➤";
+  gameEl.appendChild(ind);
+  const sideSpawn = !t.boss && Math.random() < 0.3;
+  const z = {
+    el, ind, type: t, hp: t.hp + (t.boss ? (wave - 5) * 3 : Math.floor((wave - 1) / 3)), maxHp: 0,
+    x: t.boss ? 50 : sideSpawn ? (Math.random() < 0.5 ? -18 - Math.random() * 14 : 118 + Math.random() * 14) : 10 + Math.random() * 80,
+    y: 34 + Math.random() * 30,
+    scale: 0.2 * t.scale, phase: Math.random() * Math.PI * 2,
+    state: "approach", cover: null, hideTimer: 0, coveredOnce: false,
+    stagger: 0, spitTimer: 3 + Math.random() * 2, dead: false
   };
-  m.maxHp = m.hp;
-  monsters.push(m);
-  if (Math.random() < .5) sGrowl();
-  placeMonster(m);
+  z.maxHp = z.hp;
+  if (!t.boss && obstacles.length && Math.random() < 0.42) {
+    z.cover = obstacles[Math.floor(Math.random() * obstacles.length)];
+    z.state = "toCover";
+  }
+  zombies.push(z);
+  placeZombie(z);
+  const r = el.getBoundingClientRect();
+  sGroan((r.left + r.width / 2) / innerWidth * 2 - 1);
+  if (t.boss) { $("bossWrap").style.display = "block"; updateBossBar(); }
+  return z;
 }
-function placeMonster(m) {
-  m.el.style.left = m.x + "%";
-  m.el.style.top = m.y + "%";
-  m.el.style.transform = `scale(${m.scale})`;
-  m.el.style.zIndex = 3 + Math.round(m.scale * 2);
+function placeZombie(z) {
+  z.el.style.left = z.x + "%";
+  z.el.style.top = z.y + "%";
+  z.el.style.transform = `scale(${z.scale})`;
+  z.el.style.zIndex = 2 + Math.round(z.scale * 2);
 }
-function removeMonster(m) { m.el.remove(); monsters = monsters.filter(x => x !== m); }
+function removeZombie(z) {
+  z.el.remove(); z.ind.remove();
+  zombies = zombies.filter(x => x !== z);
+  if (z.type.boss) $("bossWrap").style.display = "none";
+}
+function updateBossBar() {
+  const boss = zombies.find(z => z.type.boss && !z.dead);
+  if (boss) $("bossFill").style.width = Math.max(0, boss.hp / boss.maxHp * 100) + "%";
+}
+function spawnDrop(x, y) {
+  const kind = Math.random() < 0.55 ? "medkit" : "ammo";
+  const el = document.createElement("div");
+  el.className = "drop"; el.textContent = kind === "medkit" ? "❤️" : "🧰";
+  el.style.left = x + "%"; el.style.top = y + "%";
+  world.appendChild(el);
+  drops.push({ el, kind, timer: 7 });
+}
 
+/* ---------- Effets ---------- */
 function particles(x, y, color, n) {
   for (let i = 0; i < n; i++) {
     const p = document.createElement("div");
     p.className = "particle"; p.style.background = color;
     p.style.left = x + "px"; p.style.top = y + "px";
     gameEl.appendChild(p);
-    const ang = Math.random() * Math.PI * 2, dist = 40 + Math.random() * 110;
+    const ang = Math.random() * Math.PI * 2, dist = 40 + Math.random() * 115;
     p.animate([
       { transform: "translate(-50%,-50%) scale(1)", opacity: 1 },
-      { transform: `translate(${Math.cos(ang) * dist - 8}px, ${Math.sin(ang) * dist + 60}px) scale(.2)`, opacity: 0 }
+      { transform: `translate(${Math.cos(ang) * dist - 8}px, ${Math.sin(ang) * dist + 65}px) scale(.2)`, opacity: 0 }
     ], { duration: 480 + Math.random() * 300, easing: "cubic-bezier(.17,.67,.35,1)" }).onfinish = () => p.remove();
   }
 }
-function floatText(x, y, txt, crit) {
+function floatText(x, y, txt, crit, cls) {
   const el = document.createElement("div");
-  el.className = "floatText" + (crit ? " crit" : ""); el.textContent = txt;
+  el.className = "floatText" + (crit ? " crit" : "") + (cls ? " " + cls : ""); el.textContent = txt;
   el.style.left = x + "px"; el.style.top = y + "px";
-  gameEl.appendChild(el); setTimeout(() => el.remove(), 820);
+  gameEl.appendChild(el); setTimeout(() => el.remove(), 870);
 }
 function updateHUD() {
   $("scoreVal").textContent = score;
   $("waveVal").textContent = wave;
   $("ammoVal").textContent = ammo;
+  $("grenadeCount").textContent = grenades;
+  $("grenadeBtn").classList.toggle("off", grenades <= 0);
   const fill = $("healthFill");
   fill.style.width = Math.max(0, health) + "%";
   fill.style.background = health > 50 ? "linear-gradient(90deg,#37e08b,#b6f34d)" : health > 25 ? "linear-gradient(90deg,#ffb02e,#ffd23f)" : "linear-gradient(90deg,#ff4747,#ff8a5c)";
@@ -322,81 +449,144 @@ function updateHUD() {
 }
 function showCombo() {
   const c = $("combo");
-  if (combo >= 2) { c.textContent = "COMBO ×" + combo + " 🔥"; c.style.opacity = 1; }
-  else c.style.opacity = 0;
+  if (combo >= 2) { c.textContent = "COMBO ×" + combo + " 🔥"; c.style.opacity = 1; } else c.style.opacity = 0;
 }
 function banner(txt) {
   const b = $("waveBanner"); b.textContent = txt;
   b.classList.remove("show"); void b.offsetWidth; b.classList.add("show");
 }
+function hurt(dmg, label) {
+  health -= dmg; combo = 0; showCombo();
+  sHurt(); if (navigator.vibrate) navigator.vibrate([70, 40, 70]);
+  $("hurtFlash").style.opacity = 1; setTimeout(() => $("hurtFlash").style.opacity = 0, 220);
+  gameEl.classList.remove("shake"); void gameEl.offsetWidth; gameEl.classList.add("shake");
+  floatText(innerWidth / 2, innerHeight * 0.4, label || ("-" + dmg + " ❤️"), true);
+  updateHUD();
+  if (health <= 0) gameOver();
+}
 
-/* ---------- Tir ---------- */
+/* ---------- Tir : uniquement le bouton TIR, visée au centre ---------- */
 function reload() {
   if (reloading || ammo === MAG || !playing) return;
   reloading = true; sReload(); updateHUD();
   setTimeout(() => { ammo = MAG; reloading = false; updateHUD(); }, 1050);
 }
-function shoot(px, py) {
+function killZombie(z, px, py, crit, byGrenade) {
+  z.dead = true; kills++;
+  combo = comboTimer > 0 ? combo + 1 : 1; comboTimer = 3;
+  const pts = z.type.pts * combo * (crit ? 2 : 1);
+  score += pts;
+  floatText(px, py - 34, (crit ? "TÊTE ! +" : "+") + pts, crit);
+  particles(px, py, "#8fbf6a", 24); particles(px, py, "#5c1f1f", 12);
+  sKill(); if (navigator.vibrate) navigator.vibrate(45);
+  z.el.classList.add("dying");
+  z.el.style.transform = `scale(${z.scale}) rotate(${Math.random() < 0.5 ? -84 : 84}deg) translateY(18%)`;
+  z.ind.style.display = "none";
+  if (!byGrenade && !z.type.boss && Math.random() < 0.22) spawnDrop(z.x, Math.min(78, z.y + 8));
+  if (kills % 10 === 0) { grenades++; floatText(innerWidth / 2, innerHeight * 0.3, "💣 +1 grenade !", false, "info"); }
+  const zz = z; setTimeout(() => removeZombie(zz), 420);
+  showCombo(); updateBossBar();
+}
+function shoot() {
   if (!playing || paused) return;
   const now = performance.now();
-  if (now - lastShot < 170) return;
-  if (reloading) return;
+  if (now - lastShot < 170 || reloading) return;
   if (ammo <= 0) { sEmpty(); reload(); return; }
-  lastShot = now; ammo--;
-  sShoot();
-  if (navigator.vibrate) navigator.vibrate(18);
-
-  const gun = $("gun"); gun.classList.add("recoil");
-  setTimeout(() => gun.classList.remove("recoil"), 90);
-  const mz = $("muzzle"); mz.style.opacity = 1; mz.style.transform = `translate(-118%,0) rotate(${Math.random() * 70 - 35}deg) scale(${0.85 + Math.random() * 0.5})`;
+  lastShot = now; ammo--; shots++;
+  sShoot(); if (navigator.vibrate) navigator.vibrate(18);
+  const px = innerWidth / 2, py = innerHeight / 2;
+  const gun = $("gun"); gun.classList.add("recoil"); setTimeout(() => gun.classList.remove("recoil"), 90);
+  const mz = $("muzzle");
+  mz.style.opacity = 1; mz.style.transform = `translate(-118%,0) rotate(${Math.random() * 70 - 35}deg) scale(${0.85 + Math.random() * 0.5})`;
   setTimeout(() => mz.style.opacity = 0, 60);
-
-  const gx = window.innerWidth / 2 - window.innerWidth * 0.02, gy = window.innerHeight * 0.72;
+  const gx = innerWidth / 2 - innerWidth * 0.02, gy = innerHeight * 0.72;
   const tr = $("tracer"), dx = px - gx, dy = py - gy;
   tr.style.left = gx + "px"; tr.style.top = gy + "px";
   tr.style.width = Math.hypot(dx, dy) + "px";
   tr.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
   tr.style.opacity = 1; setTimeout(() => tr.style.opacity = 0, 70);
 
-  /* Monstre touché : celui qui contient le point, le plus proche d'abord */
+  /* Bonus visé au centre : on le ramasse en tirant dessus */
+  for (const d of [...drops]) {
+    const r = d.el.getBoundingClientRect();
+    if (px >= r.left && px <= r.right && py >= r.top && py <= r.bottom) {
+      hits++; sPickup();
+      if (d.kind === "medkit") { health = Math.min(100, health + 28); floatText(px, py - 40, "❤️ +28 vie", false, "info"); }
+      else { ammo = MAG; reloading = false; floatText(px, py - 40, "🧰 Munitions pleines !", false, "info"); }
+      particles(px, py, "#ffd23f", 16);
+      d.el.remove(); drops = drops.filter(x => x !== d);
+      updateHUD(); return;
+    }
+  }
+
+  /* Zombie sous le viseur, le plus proche d'abord, petite aide à la visée */
   let target = null;
-  for (const m of monsters) {
-    if (m.dead) continue;
-    const r = m.el.getBoundingClientRect();
-    if (px >= r.left && px <= r.right && py >= r.top && py <= r.bottom)
-      if (!target || m.scale > target.scale) target = m;
+  for (const z of zombies) {
+    if (z.dead) continue;
+    const r = z.el.getBoundingClientRect(), pad = r.width * 0.08;
+    if (px >= r.left - pad && px <= r.right + pad && py >= r.top && py <= r.bottom)
+      if (!target || z.scale > target.scale) target = z;
   }
   if (!target) { particles(px, py, "rgba(255,255,255,.8)", 5); updateHUD(); if (ammo === 0) reload(); return; }
 
-  const r = target.el.getBoundingClientRect();
-  const crit = py < r.top + r.height * 0.38;
+  /* Caché derrière le décor : le tir est bloqué par l'obstacle */
+  const zr = target.el.getBoundingClientRect(), zcx = zr.left + zr.width / 2;
+  const blocking = obstacles.find(o => {
+    const or = o.el.getBoundingClientRect();
+    return px >= or.left && px <= or.right && zcx >= or.left - or.width * 0.4 && zcx <= or.right + or.width * 0.4;
+  });
+  if (blocking && (target.state === "hiding" || target.scale < 1.02)) {
+    hits++;
+    particles(px, py, "#b8b0a0", 12);
+    floatText(px, py - 44, "🌳 BLOQUÉ PAR LE DÉCOR !", false, "info");
+    tone(160, 90, .12, "triangle", .3);
+    updateHUD(); if (ammo === 0) setTimeout(reload, 220);
+    return;
+  }
+
+  hits++;
+  const crit = py < zr.top + zr.height * 0.3;
   target.hp -= crit ? 2 : 1;
+  target.stagger = 0.85;
+  target.scale = Math.max(0.16, target.scale - 0.035);
+  if (target.state === "hiding") { target.state = "approach"; target.cover = null; target.el.classList.remove("hiding"); }
   sHit();
   const hm = $("hitmarker"); hm.style.opacity = 1; setTimeout(() => hm.style.opacity = 0, 130);
-  particles(px, py, target.type.body, crit ? 16 : 10);
+  particles(px, py, "#8fbf6a", crit ? 16 : 10);
   target.el.querySelector(".hpbar i").style.width = Math.max(0, target.hp / target.maxHp * 100) + "%";
   target.el.classList.remove("hit"); void target.el.offsetWidth; target.el.classList.add("hit");
-
-  if (target.hp <= 0) {
-    target.dead = true; kills++;
-    combo = comboTimer > 0 ? combo + 1 : 1; comboTimer = 3;
-    const pts = target.type.pts * combo * (crit ? 2 : 1);
-    score += pts;
-    floatText(px, py - 30, (crit ? "CRITIQUE +" : "+") + pts, crit);
-    particles(px, py, target.type.body, 26); particles(px, py, "#ffd23f", 10);
-    sKill(); if (navigator.vibrate) navigator.vibrate(45);
-    target.el.classList.add("dying");
-    target.el.style.transform = `scale(${target.scale * 1.25}) rotate(${Math.random() * 40 - 20}deg)`;
-    const m = target; setTimeout(() => removeMonster(m), 290);
-    showCombo();
-  } else if (crit) floatText(px, py - 30, "CRITIQUE !", true);
-
+  placeZombie(target); updateBossBar();
+  if (target.hp <= 0) killZombie(target, px, py, crit, false);
+  else if (crit) floatText(px, py - 40, "TÊTE !", true);
   updateHUD();
   if (ammo === 0) setTimeout(reload, 220);
 }
-function shootCenter() { shoot(window.innerWidth / 2, window.innerHeight / 2); }
+function throwGrenade() {
+  if (!playing || paused || grenades <= 0) return;
+  grenades--; sBoom();
+  if (navigator.vibrate) navigator.vibrate([90, 50, 140]);
+  const fl = $("grenadeFlash");
+  fl.style.transition = "none"; fl.style.opacity = 0.95;
+  requestAnimationFrame(() => { fl.style.transition = "opacity .45s"; fl.style.opacity = 0; });
+  gameEl.classList.remove("shake"); void gameEl.offsetWidth; gameEl.classList.add("shake");
+  let killed = 0;
+  for (const z of [...zombies]) {
+    if (z.dead) continue;
+    const r = z.el.getBoundingClientRect();
+    const onScreen = r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight;
+    if (!onScreen) continue;
+    if (z.type.boss) {
+      z.hp -= 6; z.stagger = 1;
+      z.el.querySelector(".hpbar i").style.width = Math.max(0, z.hp / z.maxHp * 100) + "%";
+      updateBossBar();
+      if (z.hp <= 0) { killZombie(z, r.left + r.width / 2, r.top + r.height / 2, false, true); killed++; }
+    } else { killZombie(z, r.left + r.width / 2, r.top + r.height / 2, false, true); killed++; }
+  }
+  floatText(innerWidth / 2, innerHeight * 0.36, killed ? `💣 ${killed} zombie${killed > 1 ? "s" : ""} explosé${killed > 1 ? "s" : ""} !` : "💣 Personne à l'écran !", false, "info");
+  updateHUD();
+}
 
-/* ---------- Boucle de jeu ---------- */
+/* ---------- Boucle ---------- */
 function loop(ts) {
   if (!playing) return;
   rafId = requestAnimationFrame(loop);
@@ -404,42 +594,110 @@ function loop(ts) {
   lastTime = ts;
   if (paused) return;
 
+  /* Le monde glisse à l'inverse du téléphone, en douceur */
+  orient.offX += (orient.targetX - orient.offX) * Math.min(1, dt * 9);
+  orient.offY += (orient.targetY - orient.offY) * Math.min(1, dt * 9);
+  world.style.transform = `translate(${orient.offX}px, ${orient.offY}px)`;
+
   elapsed += dt;
   const newWave = 1 + Math.floor(elapsed / 25);
-  if (newWave !== wave) { wave = newWave; banner("VAGUE " + wave); tone(440, 880, .35, "triangle", .2); updateHUD(); }
+  if (newWave !== wave) {
+    wave = newWave;
+    if (wave % 5 === 0 && bossSpawnedForWave !== wave) {
+      bossSpawnedForWave = wave;
+      banner("☠️ BOSS !");
+      tone(98, 49, .8, "sawtooth", .3);
+      setTimeout(() => { if (playing) spawnZombie(BOSS); }, 900);
+    } else banner("VAGUE " + wave);
+    tone(440, 880, .35, "triangle", .18);
+    updateHUD();
+  }
   if (comboTimer > 0) { comboTimer -= dt; if (comboTimer <= 0) { combo = 0; showCombo(); } }
 
   spawnTimer -= dt * 1000;
-  const maxMonsters = Math.min(9, 3 + wave);
-  if (spawnTimer <= 0 && monsters.filter(m => !m.dead).length < maxMonsters) {
-    spawnMonster();
+  const maxZombies = Math.min(9, 3 + wave);
+  if (spawnTimer <= 0 && zombies.filter(z => !z.dead && !z.type.boss).length < maxZombies) {
+    spawnZombie();
     spawnTimer = Math.max(620, 1650 - wave * 140) * (0.7 + Math.random() * 0.6);
   }
 
-  for (const m of [...monsters]) {
-    if (m.dead) continue;
-    const grow = 0.125 * m.type.speed * (1 + (wave - 1) * 0.13) * dt;
-    m.scale += grow;
-    m.phase += dt * 2.2;
-    m.x += Math.sin(m.phase) * 3.2 * dt + (50 - m.x) * 0.05 * dt;
-    m.y += grow * 26;
-    placeMonster(m);
-    if (m.scale >= 1.35) { /* il t'attaque ! */
-      removeMonster(m);
-      health -= m.type.dmg; combo = 0; showCombo();
-      sHurt(); if (navigator.vibrate) navigator.vibrate([70, 40, 70]);
-      $("hurtFlash").style.opacity = 1; setTimeout(() => $("hurtFlash").style.opacity = 0, 220);
-      gameEl.classList.remove("shake"); void gameEl.offsetWidth; gameEl.classList.add("shake");
-      floatText(window.innerWidth / 2, window.innerHeight * 0.4, "-" + m.type.dmg + " ❤️", true);
-      updateHUD();
-      if (health <= 0) gameOver();
+  for (const d of [...drops]) {
+    d.timer -= dt;
+    if (d.timer <= 0) { d.el.remove(); drops = drops.filter(x => x !== d); }
+  }
+
+  let locked = false;
+  for (const z of [...zombies]) {
+    if (z.dead) continue;
+    z.phase += dt * 2.1;
+    if (z.stagger > 0) z.stagger -= dt;
+    const speedFactor = (z.stagger > 0 ? 0.25 : 1) * z.type.speed * (1 + (wave - 1) * 0.12);
+
+    if (z.state === "toCover" && z.cover) {
+      const dx = z.cover.x - z.x;
+      z.x += Math.sign(dx) * Math.min(Math.abs(dx), 17 * dt);
+      z.scale += 0.05 * speedFactor * dt;
+      z.y += 1.1 * dt;
+      if (Math.abs(dx) < 1.6) {
+        z.state = "hiding"; z.hideTimer = 1.7 + Math.random() * 1.8; z.coveredOnce = true;
+        z.el.classList.add("hiding");
+      }
+    } else if (z.state === "hiding") {
+      z.hideTimer -= dt;
+      /* Il dépasse la tête d'un côté, puis de l'autre */
+      const peek = Math.sin(elapsed * 2.6 + z.phase) > 0 ? 34 : -34;
+      z.el.querySelector(".peek").style.transform = `translateX(${peek}%)`;
+      if (z.hideTimer <= 0 || !z.cover) {
+        z.state = "approach"; z.cover = null;
+        z.el.classList.remove("hiding");
+        z.el.querySelector(".peek").style.transform = "";
+      }
+    } else {
+      const grow = 0.118 * speedFactor * dt;
+      z.scale += grow;
+      z.x += Math.sin(z.phase) * 2.6 * dt + (50 - z.x) * 0.055 * dt;
+      z.y += grow * 25;
+    }
+    placeZombie(z);
+
+    /* Zombie toxique : il crache de loin */
+    if (z.type.spitter && z.scale > 0.72 && z.state === "approach") {
+      z.spitTimer -= dt;
+      if (z.spitTimer <= 0) {
+        z.spitTimer = 3.6 + Math.random() * 1.6;
+        sSpit();
+        const r = z.el.getBoundingClientRect();
+        particles(r.left + r.width / 2, r.top + r.height * 0.3, "#7CFC66", 18);
+        hurt(6, "🤢 Crachat toxique -6 ❤️");
+        if (!playing) return;
+      }
+    }
+
+    /* Indicateur rouge si le zombie est hors de l'écran */
+    const r = z.el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const offScreen = cx < 10 || cx > innerWidth - 10 || cy < 10 || cy > innerHeight - 10;
+    if (offScreen) {
+      z.ind.style.display = "flex";
+      z.ind.style.left = Math.max(34, Math.min(innerWidth - 34, cx)) + "px";
+      z.ind.style.top = Math.max(90, Math.min(innerHeight - 120, cy)) + "px";
+      const ang = Math.atan2(cy - innerHeight / 2, cx - innerWidth / 2);
+      z.ind.style.transform = `rotate(${ang}rad)`;
+    } else z.ind.style.display = "none";
+
+    if (innerWidth / 2 >= r.left && innerWidth / 2 <= r.right && innerHeight / 2 >= r.top && innerHeight / 2 <= r.bottom) locked = true;
+
+    if (z.scale >= (z.type.boss ? 1.6 : 1.35)) {
+      removeZombie(z);
+      hurt(z.type.dmg, (z.type.boss ? "☠️ Le boss te mord -" : "🧟 Mordu -") + z.type.dmg + " ❤️");
+      if (!playing) return;
     }
   }
+  $("crosshair").classList.toggle("locked", locked);
 }
 
 /* ---------- Démarrage / fin ---------- */
 async function startWithCamera() {
-  initAudio();
+  initAudio(); requestOrientation();
   const err = $("camError"); err.style.display = "none";
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     err.innerHTML = "⚠️ La caméra n'est pas accessible ici. Le jeu doit être ouvert depuis un lien <b>https</b> (par exemple GitHub Pages) dans Safari ou Chrome, pas depuis un fichier. En attendant, essaie le mode sans caméra&nbsp;!";
@@ -447,78 +705,98 @@ async function startWithCamera() {
   }
   try {
     stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
-      audio: false
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false
     });
     video.srcObject = stream; await video.play();
     usingCamera = true; video.style.display = "block"; demoBg.style.display = "none";
-    startGame();
+    startGame(false);
   } catch (e) {
     err.innerHTML = "⚠️ Caméra refusée ou introuvable. Vérifie que tu as autorisé la caméra pour ce site, puis réessaie — ou joue sans caméra.";
     err.style.display = "block";
   }
 }
 function startDemo() {
-  initAudio(); usingCamera = false;
+  initAudio(); requestOrientation();
+  usingCamera = false;
   video.style.display = "none"; demoBg.style.display = "block";
-  startGame();
+  startGame(true);
 }
-function startGame() {
-  monsters.forEach(m => m.el.remove()); monsters = [];
-  score = 0; kills = 0; health = 100; ammo = MAG; reloading = false;
-  wave = 1; elapsed = 0; spawnTimer = 500; combo = 0; comboTimer = 0; paused = false;
+function startGame(demo) {
+  zombies.forEach(z => { z.el.remove(); z.ind.remove(); }); zombies = [];
+  drops.forEach(d => d.el.remove()); drops = [];
+  clearObstacles();
+  if (demo) { addObstacle(24, 10, "🪵"); addObstacle(76, 13, "🌳"); }
+  score = 0; kills = 0; shots = 0; hits = 0; health = 100; ammo = MAG; reloading = false; grenades = 3;
+  wave = 1; elapsed = 0; spawnTimer = 2600; combo = 0; comboTimer = 0; paused = false; bossSpawnedForWave = 0;
+  torchOn = false; $("darkness").style.display = "none";
+  orient.baseA = orient.lastA; orient.baseB = orient.lastB;
+  orient.targetX = orient.targetY = orient.offX = orient.offY = 0;
+  world.style.transform = "";
+  $("bossWrap").style.display = "none";
   $("startScreen").style.display = "none";
   $("gameOverScreen").style.display = "none";
   $("pauseScreen").style.display = "none";
   hud.style.display = "block";
   playing = true; lastTime = performance.now();
   updateHUD(); showCombo(); banner("VAGUE 1");
+  if (!demo) setTimeout(() => { if (playing) floatText(innerWidth / 2, innerHeight * 0.3, "🌳 Vise un poteau ou un meuble + bouton 🌳 pour marquer une cachette", false, "info"); }, 600);
   cancelAnimationFrame(rafId); rafId = requestAnimationFrame(loop);
   try { if (document.documentElement.requestFullscreen && /Android/i.test(navigator.userAgent)) document.documentElement.requestFullscreen(); } catch(e){}
 }
 function gameOver() {
   playing = false; cancelAnimationFrame(rafId);
-  monsters.forEach(m => m.el.remove()); monsters = [];
+  zombies.forEach(z => { z.el.remove(); z.ind.remove(); }); zombies = [];
+  drops.forEach(d => d.el.remove()); drops = [];
   hud.style.display = "none";
+  $("bossWrap").style.display = "none";
   const isBest = score > best;
-  if (isBest) { best = score; localStorage.setItem("monstres-ar-best", best); }
+  if (isBest) { best = score; localStorage.setItem("zombies-chez-toi-best", best); }
+  const accuracy = shots ? Math.round(hits / shots * 100) : 0;
   $("finalScore").textContent = score;
-  $("finalStats").innerHTML = `👾 ${kills} monstre${kills > 1 ? "s" : ""} éliminé${kills > 1 ? "s" : ""} · vague ${wave}` +
+  $("finalStats").innerHTML = `🧟 ${kills} zombie${kills > 1 ? "s" : ""} éliminé${kills > 1 ? "s" : ""} · vague ${wave} · précision ${accuracy} %` +
     (isBest && score > 0 ? "<br>🏆 Nouveau meilleur score&nbsp;!" : `<br>🏆 Meilleur score : ${best}`);
   $("bestScore").textContent = best > 0 ? "🏆 Ton meilleur score : " + best : "";
   $("gameOverScreen").style.display = "flex";
-  tone(392, 392, .25, "triangle", .2); setTimeout(() => tone(311, 311, .25, "triangle", .2), 280); setTimeout(() => tone(262, 180, .5, "triangle", .22), 560);
+  tone(392, 392, .25, "triangle", .2); setTimeout(() => tone(311, 311, .25, "triangle", .2), 280); setTimeout(() => tone(262, 160, .55, "triangle", .22), 560);
 }
 function backToMenu() {
   playing = false; cancelAnimationFrame(rafId);
-  monsters.forEach(m => m.el.remove()); monsters = [];
+  zombies.forEach(z => { z.el.remove(); z.ind.remove(); }); zombies = [];
+  drops.forEach(d => d.el.remove()); drops = [];
   hud.style.display = "none";
   $("gameOverScreen").style.display = "none";
   $("pauseScreen").style.display = "none";
   $("startScreen").style.display = "flex";
 }
 
-/* ---------- Contrôles ---------- */
+/* ---------- Contrôles : aucun tir en touchant l'écran ---------- */
 $("startCamBtn").addEventListener("click", startWithCamera);
 $("startDemoBtn").addEventListener("click", startDemo);
-$("againBtn").addEventListener("click", () => usingCamera ? startGame() : startDemo());
+$("againBtn").addEventListener("click", () => usingCamera ? startGame(false) : startDemo());
 $("menuBtn").addEventListener("click", backToMenu);
-$("pauseBtn").addEventListener("click", e => { e.stopPropagation(); if (playing) { paused = true; $("pauseScreen").style.display = "flex"; } });
+$("pauseBtn").addEventListener("pointerdown", e => { e.stopPropagation(); if (playing) { paused = true; $("pauseScreen").style.display = "flex"; } });
 $("resumeBtn").addEventListener("click", () => { paused = false; $("pauseScreen").style.display = "none"; lastTime = performance.now(); });
 $("quitBtn").addEventListener("click", backToMenu);
-$("reloadBtn").addEventListener("pointerdown", e => { e.stopPropagation(); reload(); });
-$("soundBtn").addEventListener("pointerdown", e => { e.stopPropagation(); soundOn = !soundOn; $("soundBtn").textContent = soundOn ? "🔊" : "🔇"; });
-$("fireBtn").addEventListener("pointerdown", e => { e.stopPropagation(); e.preventDefault(); shootCenter(); });
-
-/* Toucher l'écran = tirer à cet endroit (sauf boutons et écrans de menu) */
-gameEl.addEventListener("pointerdown", e => {
-  if (!playing || paused) return;
-  if (e.target.closest("button") || e.target.closest(".screen")) return;
-  shoot(e.clientX, e.clientY);
+$("clearObstaclesBtn").addEventListener("click", () => {
+  clearObstacles();
+  zombies.forEach(z => { z.cover = null; if (z.state !== "approach") { z.state = "approach"; z.el.classList.remove("hiding"); } });
 });
+$("reloadBtn").addEventListener("pointerdown", e => { e.stopPropagation(); reload(); });
+$("grenadeBtn").addEventListener("pointerdown", e => { e.stopPropagation(); throwGrenade(); });
+$("markBtn").addEventListener("pointerdown", e => { e.stopPropagation(); markObstacle(); });
+$("centerBtn").addEventListener("pointerdown", e => { e.stopPropagation(); recenter(); });
+$("torchBtn").addEventListener("pointerdown", e => {
+  e.stopPropagation();
+  torchOn = !torchOn;
+  $("darkness").style.display = torchOn ? "block" : "none";
+  floatText(innerWidth / 2, innerHeight * 0.3, torchOn ? "🔦 Mode nuit : ta torche éclaire le viseur" : "☀️ Mode jour", false, "info");
+});
+$("soundBtn").addEventListener("pointerdown", e => { e.stopPropagation(); soundOn = !soundOn; $("soundBtn").textContent = soundOn ? "🔊" : "🔇"; });
+$("fireBtn").addEventListener("pointerdown", e => { e.stopPropagation(); e.preventDefault(); shoot(); });
 document.addEventListener("keydown", e => {
-  if (e.code === "Space") { e.preventDefault(); shootCenter(); }
+  if (e.code === "Space") { e.preventDefault(); shoot(); }
   if (e.code === "KeyR") reload();
+  if (e.code === "KeyG") throwGrenade();
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && playing && !paused) { paused = true; $("pauseScreen").style.display = "flex"; }
