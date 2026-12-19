@@ -176,6 +176,7 @@
       <button class="roundBtn" id="pauseBtn" aria-label="Pause">❚❚</button>
       <button class="roundBtn" id="torchBtn" aria-label="Lampe torche">🔦</button>
       <button class="roundBtn" id="markBtn" aria-label="Marquer un obstacle du décor">🌳</button>
+      <button class="roundBtn" id="centerBtn" aria-label="Recentrer la visée">◎</button>
     </div>
     <div class="sideBtns">
       <button class="roundBtn" id="soundBtn" aria-label="Son">🔊</button>
@@ -190,7 +191,7 @@
     <h1>ZOMBIES<br><span class="green">CHEZ TOI</span></h1>
     <p>Ta caméra filme ta vraie pièce… et les zombies arrivent. Ils se cachent derrière ton décor, alors bouge, vise, et ne les laisse pas t'approcher&nbsp;!</p>
     <div class="howto">
-      <div><b>📱</b><b style="display:inline;font-size:13.5px">Déplace ton téléphone</b> pour viser : les zombies sont toujours devant toi, bien visibles</div>
+      <div><b>📱</b><b style="display:inline;font-size:13.5px">Déplace ton téléphone</b> pour viser : le jeu suit les mouvements de ta caméra : tourne le téléphone pour amener le viseur sur un zombie</div>
       <div><b>🎯</b>Un seul bouton pour tirer : <b style="display:inline;font-size:13.5px">TIR</b>. Toucher l'écran ne tire pas</div>
       <div><b>🌳</b>Appuie sur 🌳 puis touche l'endroit d'un poteau ou d'un meuble : les zombies se cacheront derrière</div>
       <div><b>💣🔦</b>Grenades pour les groupes, lampe torche pour le mode nuit, boss toutes les 5 vagues</div>
@@ -199,7 +200,7 @@
     <button class="ghostBtn" id="startDemoBtn">Essayer sans caméra</button>
     <div id="camError"></div>
     <div id="bestScore"></div>
-    <div style="margin-top:8px;font-size:12px;color:rgba(255,255,255,.55);font-weight:700">Version 4 · zombies au sol</div>
+    <div style="margin-top:8px;font-size:12px;color:rgba(255,255,255,.55);font-weight:700">Version 5 · visée par la caméra</div>
   </div>
 
   <div class="screen" id="pauseScreen">
@@ -300,8 +301,51 @@ let wave = 1, elapsed = 0, spawnTimer = 0, lastShot = 0, combo = 0, comboTimer =
 let best = Math.max(+(localStorage.getItem("zombies-chez-toi-best") || 0), +(localStorage.getItem("monstres-ar-best") || 0));
 if (best > 0) $("bestScore").textContent = "🏆 Ton meilleur score : " + best;
 
-/* Visée en déplaçant le téléphone : la caméra bouge, les zombies restent toujours devant le joueur, bien visibles. */
+/* Visée en déplaçant le téléphone : le jeu compare les images de la caméra pour
+   suivre le décor. Quand tu tournes à droite, le décor glisse à gauche dans
+   l'image, et les zombies glissent avec lui, comme s'ils étaient dans la pièce.
+   Le décalage est borné : un zombie ne peut jamais disparaître hors de l'écran. */
 let placingObstacle = false, spawnCount = 0;
+const aim = { targetX: 0, targetY: 0, offX: 0, offY: 0, prev: null, lastTrack: 0 };
+const trackCanvas = document.createElement("canvas");
+trackCanvas.width = 72; trackCanvas.height = 40;
+const trackCtx = trackCanvas.getContext("2d", { willReadFrequently: true });
+function estimateShift(prev, cur, w, h) {
+  let best = { dx: 0, dy: 0, score: Infinity }, zeroScore = Infinity;
+  for (let dy = -5; dy <= 5; dy++) for (let dx = -8; dx <= 8; dx++) {
+    let sum = 0, n = 0;
+    for (let y = 6; y < h - 6; y += 2) for (let x = 9; x < w - 9; x += 2) {
+      sum += Math.abs(cur[y * w + x] - prev[(y - dy) * w + (x - dx)]); n++;
+    }
+    const score = sum / n;
+    if (dx === 0 && dy === 0) zeroScore = score;
+    if (score < best.score) best = { dx, dy, score };
+  }
+  if (best.score > zeroScore * 0.92) return { dx: 0, dy: 0 };
+  return best;
+}
+function trackCamera(now) {
+  if (!usingCamera || video.readyState < 2 || now - aim.lastTrack < 90) return;
+  aim.lastTrack = now;
+  try {
+    trackCtx.drawImage(video, 0, 0, 72, 40);
+    const data = trackCtx.getImageData(0, 0, 72, 40).data;
+    const gray = new Float32Array(72 * 40);
+    for (let i = 0; i < gray.length; i++) gray[i] = data[i * 4] * 0.3 + data[i * 4 + 1] * 0.59 + data[i * 4 + 2] * 0.11;
+    if (aim.prev) {
+      const sh = estimateShift(aim.prev, gray, 72, 40);
+      aim.targetX += sh.dx * innerWidth / 72 * 1.15;
+      aim.targetY += sh.dy * innerHeight / 40 * 1.15;
+      aim.targetX = Math.max(-innerWidth * 0.38, Math.min(innerWidth * 0.38, aim.targetX));
+      aim.targetY = Math.max(-innerHeight * 0.16, Math.min(innerHeight * 0.16, aim.targetY));
+    }
+    aim.prev = gray;
+  } catch(e) { aim.prev = null; }
+}
+function recenterAim() {
+  aim.targetX = 0; aim.targetY = 0;
+  floatText(innerWidth / 2, innerHeight * 0.3, "◎ Visée recentrée", false, "info");
+}
 
 /* ---------- Obstacles du décor ---------- */
 function addObstacle(worldX, widthPct, icon) {
@@ -321,7 +365,7 @@ function markObstacle() {
   floatText(innerWidth / 2, innerHeight * 0.3, "🌳 Touche l'endroit du poteau ou du meuble", false, "info");
 }
 function placeObstacleAt(clientX) {
-  const worldX = Math.max(6, Math.min(94, clientX / innerWidth * 100));
+  const worldX = Math.max(6, Math.min(94, (clientX - aim.offX) / innerWidth * 100));
   const near = obstacles.find(o => Math.abs(o.x - worldX) < 7);
   if (near) {
     near.el.remove(); obstacles = obstacles.filter(o => o !== near);
@@ -354,7 +398,7 @@ function spawnZombie(forceType) {
   spawnCount++;
   const z = {
     el, ind, type: t, hp: t.hp + (t.boss ? (wave - 5) * 3 : Math.floor((wave - 1) / 3)), maxHp: 0,
-    x: t.boss || spawnCount === 1 ? 50 : 20 + Math.random() * 60,
+    x: t.boss || spawnCount === 1 ? 50 : 30 + Math.random() * 40,
     y: 58,
     scale: 0.4 * t.scale, phase: Math.random() * Math.PI * 2,
     state: "approach", cover: null, hideTimer: 0, coveredOnce: false,
@@ -574,6 +618,11 @@ function loop(ts) {
   lastTime = ts;
   if (paused) return;
 
+  trackCamera(ts);
+  aim.offX += (aim.targetX - aim.offX) * Math.min(1, dt * 10);
+  aim.offY += (aim.targetY - aim.offY) * Math.min(1, dt * 10);
+  world.style.transform = `translate(${aim.offX}px, ${aim.offY}px)`;
+
   elapsed += dt;
   const newWave = 1 + Math.floor(elapsed / 25);
   if (newWave !== wave) {
@@ -631,7 +680,7 @@ function loop(ts) {
     } else {
       const grow = 0.095 * speedFactor * dt;
       z.scale += grow;
-      z.x += Math.sin(z.phase) * 2.2 * dt + (50 - z.x) * 0.045 * dt;
+      z.x += Math.sin(z.phase) * 1.6 * dt;
       z.x = Math.max(12, Math.min(88, z.x));
       z.y = 50 + z.scale * 19;
     }
@@ -704,7 +753,8 @@ function startGame(demo) {
   clearObstacles();
   if (demo) { addObstacle(24, 10, "🪵"); addObstacle(76, 13, "🌳"); }
   score = 0; kills = 0; shots = 0; hits = 0; health = 100; ammo = MAG; reloading = false; grenades = 3;
-  wave = 1; elapsed = 0; spawnTimer = 350; spawnCount = 0; placingObstacle = false; combo = 0; comboTimer = 0; paused = false; bossSpawnedForWave = 0;
+  wave = 1; elapsed = 0; spawnTimer = 350; spawnCount = 0; placingObstacle = false;
+  aim.targetX = aim.targetY = aim.offX = aim.offY = 0; aim.prev = null; world.style.transform = ""; combo = 0; comboTimer = 0; paused = false; bossSpawnedForWave = 0;
   torchOn = false; $("darkness").style.display = "none";
   $("bossWrap").style.display = "none";
   $("startScreen").style.display = "none";
@@ -758,6 +808,7 @@ $("clearObstaclesBtn").addEventListener("click", () => {
 $("reloadBtn").addEventListener("pointerdown", e => { e.stopPropagation(); reload(); });
 $("grenadeBtn").addEventListener("pointerdown", e => { e.stopPropagation(); throwGrenade(); });
 $("markBtn").addEventListener("pointerdown", e => { e.stopPropagation(); markObstacle(); });
+$("centerBtn").addEventListener("pointerdown", e => { e.stopPropagation(); recenterAim(); });
 $("torchBtn").addEventListener("pointerdown", e => {
   e.stopPropagation();
   torchOn = !torchOn;
@@ -766,12 +817,23 @@ $("torchBtn").addEventListener("pointerdown", e => {
 });
 $("soundBtn").addEventListener("pointerdown", e => { e.stopPropagation(); soundOn = !soundOn; $("soundBtn").textContent = soundOn ? "🔊" : "🔇"; });
 $("fireBtn").addEventListener("pointerdown", e => { e.stopPropagation(); e.preventDefault(); shoot(); });
+let dragAim = null;
 gameEl.addEventListener("pointerdown", e => {
-  if (!playing || paused || !placingObstacle) return;
+  if (!playing || paused) return;
+  if (!usingCamera && !placingObstacle && !e.target.closest("button") && !e.target.closest(".screen"))
+    dragAim = { x: e.clientX, y: e.clientY };
+  if (!placingObstacle) return;
   if (e.target.closest("button") || e.target.closest(".screen")) return;
   placingObstacle = false;
   placeObstacleAt(e.clientX);
 });
+gameEl.addEventListener("pointermove", e => {
+  if (!dragAim || !playing || paused) return;
+  aim.targetX = Math.max(-innerWidth * 0.38, Math.min(innerWidth * 0.38, aim.targetX + (e.clientX - dragAim.x)));
+  aim.targetY = Math.max(-innerHeight * 0.16, Math.min(innerHeight * 0.16, aim.targetY + (e.clientY - dragAim.y)));
+  dragAim = { x: e.clientX, y: e.clientY };
+});
+gameEl.addEventListener("pointerup", () => { dragAim = null; });
 document.addEventListener("keydown", e => {
   if (e.code === "Space") { e.preventDefault(); shoot(); }
   if (e.code === "KeyR") reload();
