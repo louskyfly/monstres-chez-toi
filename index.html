@@ -58,7 +58,7 @@
   @keyframes pulse { from{transform:scale(.88)} to{transform:scale(1.1)} }
 
   .particle { position:absolute; width:2.2vmin; height:2.2vmin; border-radius:50%; z-index:8; pointer-events:none; }
-  .floatText { position:absolute; z-index:9; font-weight:900; font-size:5vmin; color:#ffd23f; text-shadow:0 2px 0 #7a4d00, 0 0 14px rgba(0,0,0,.6); transform:translate(-50%,-50%); pointer-events:none; animation:floatUp .85s ease-out forwards; white-space:nowrap; }
+  .floatText { position:absolute; z-index:9; font-weight:900; font-size:5vmin; color:#ffd23f; text-shadow:0 2px 0 #7a4d00, 0 0 14px rgba(0,0,0,.85); background:rgba(5,10,22,.55); padding:2px 12px; border-radius:999px; transform:translate(-50%,-50%); pointer-events:none; animation:floatUp .85s ease-out forwards; white-space:nowrap; }
   .floatText.crit { color:#ff5d5d; font-size:6.5vmin; }
   .floatText.info { color:#bfe9ff; font-size:4.2vmin; }
   @keyframes floatUp { from{opacity:1; margin-top:0} to{opacity:0; margin-top:-12vmin} }
@@ -93,7 +93,7 @@
   #bossWrap small { font-weight:900; letter-spacing:.18em; color:#ff8a8a; text-shadow:0 2px 6px #000; }
   #bossBar { height:14px; margin-top:4px; background:rgba(0,0,0,.6); border:1px solid rgba(255,120,120,.7); border-radius:9px; overflow:hidden; }
   #bossFill { height:100%; width:100%; background:linear-gradient(90deg,#c81e1e,#ff7a3c); transition:width .2s; }
-  #ammoChip { position:absolute; right:14px; bottom:calc(env(safe-area-inset-bottom) + 268px); text-align:center; }
+  #ammoChip { position:absolute; right:14px; bottom:calc(env(safe-area-inset-bottom) + 352px); text-align:center; }
   #ammoChip b { font-size:30px; }
   #ammoChip.reloading b { color:#ffd23f; }
   #combo { position:absolute; left:50%; top:15%; transform:translateX(-50%); font-size:6vmin; font-weight:900; color:#ffd23f; text-shadow:0 3px 0 rgba(0,0,0,.45), 0 0 22px rgba(255,180,0,.5); opacity:0; transition:opacity .2s; white-space:nowrap; }
