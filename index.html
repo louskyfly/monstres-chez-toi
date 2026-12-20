@@ -93,7 +93,7 @@
   #bossWrap small { font-weight:900; letter-spacing:.18em; color:#ff8a8a; text-shadow:0 2px 6px #000; }
   #bossBar { height:14px; margin-top:4px; background:rgba(0,0,0,.6); border:1px solid rgba(255,120,120,.7); border-radius:9px; overflow:hidden; }
   #bossFill { height:100%; width:100%; background:linear-gradient(90deg,#c81e1e,#ff7a3c); transition:width .2s; }
-  #ammoChip { position:absolute; right:14px; bottom:calc(env(safe-area-inset-bottom) + 196px); text-align:center; }
+  #ammoChip { position:absolute; right:14px; bottom:calc(env(safe-area-inset-bottom) + 268px); text-align:center; }
   #ammoChip b { font-size:30px; }
   #ammoChip.reloading b { color:#ffd23f; }
   #combo { position:absolute; left:50%; top:15%; transform:translateX(-50%); font-size:6vmin; font-weight:900; color:#ffd23f; text-shadow:0 3px 0 rgba(0,0,0,.45), 0 0 22px rgba(255,180,0,.5); opacity:0; transition:opacity .2s; white-space:nowrap; }
@@ -122,6 +122,16 @@
   .bigBtn:active { transform:scale(.96); }
   .ghostBtn { margin-top:12px; background:none; border:2px solid rgba(255,255,255,.4); color:#fff; font-size:16px; font-weight:700; padding:12px 24px; border-radius:999px; cursor:pointer; }
   .ghostBtn:active { transform:scale(.96); }
+  .diffBtn.selected { background:#8be34d; color:#101a08; border-color:#8be34d; }
+  #trackDot { position:absolute; left:50%; top:calc(env(safe-area-inset-top) + 72px); transform:translateX(-50%); font-size:12px; font-weight:800; color:rgba(255,255,255,.65); background:rgba(5,10,22,.5); padding:4px 10px; border-radius:999px; }
+  #trackDot.on { color:#8be34d; }
+  .zombie .legL, .zombie .legR, .zombie .armL, .zombie .armR { transform-box:fill-box; }
+  .zombie .legL { transform-origin:50% 0%; animation:legSwing var(--walkDur,.62s) ease-in-out infinite alternate; }
+  .zombie .legR { transform-origin:50% 0%; animation:legSwing var(--walkDur,.62s) ease-in-out infinite alternate-reverse; }
+  .zombie .armL { transform-origin:90% 10%; animation:armReach var(--walkDur,.62s) ease-in-out infinite alternate; }
+  .zombie .armR { transform-origin:10% 10%; animation:armReach var(--walkDur,.62s) ease-in-out infinite alternate-reverse; }
+  @keyframes legSwing { from{transform:rotate(-13deg)} to{transform:rotate(13deg)} }
+  @keyframes armReach { from{transform:rotate(-6deg)} to{transform:rotate(7deg)} }
   #camError { display:none; margin-top:15px; background:rgba(255,70,70,.16); border:1px solid rgba(255,110,110,.6); color:#ffd7d7; border-radius:14px; padding:12px 16px; font-size:14.5px; max-width:520px; line-height:1.45; }
   #bestScore { margin-top:15px; color:#b8e69a; font-weight:700; }
   #gameOverScreen, #pauseScreen { display:none; }
@@ -168,10 +178,11 @@
       <div class="chip"><small>Vague</small><b id="waveVal">1</b></div>
       <div class="chip"><small>Score</small><b id="scoreVal">0</b></div>
     </div>
+    <div id="trackDot">📷 suivi caméra…</div>
     <div id="bossWrap"><small>☠️ BOSS ZOMBIE</small><div id="bossBar"><div id="bossFill"></div></div></div>
     <div id="combo"></div>
     <div id="waveBanner">VAGUE 1</div>
-    <div class="chip" id="ammoChip"><small>Munitions</small><b><span id="ammoVal">15</span><span style="font-size:16px;color:#9fd0ff"> / 15</span></b></div>
+    <div class="chip" id="ammoChip"><small id="weaponName">Pistolet</small><b><span id="ammoVal">15</span><span style="font-size:16px;color:#9fd0ff"> / 15</span></b></div>
     <div class="leftBtns">
       <button class="roundBtn" id="pauseBtn" aria-label="Pause">❚❚</button>
       <button class="roundBtn" id="torchBtn" aria-label="Lampe torche">🔦</button>
@@ -181,6 +192,7 @@
     <div class="sideBtns">
       <button class="roundBtn" id="soundBtn" aria-label="Son">🔊</button>
       <button class="roundBtn" id="grenadeBtn" aria-label="Grenade">💣<span class="count" id="grenadeCount">3</span></button>
+      <button class="roundBtn" id="weaponBtn" aria-label="Changer d'arme">🔫</button>
       <button class="roundBtn" id="reloadBtn" aria-label="Recharger">↻</button>
       <button class="roundBtn" id="fireBtn">TIR</button>
     </div>
@@ -189,6 +201,12 @@
   <div class="screen" id="startScreen">
     <div class="miniZombie" id="startZombie"></div>
     <h1>ZOMBIES<br><span class="green">CHEZ TOI</span></h1>
+    <div style="margin-top:10px;background:#8be34d;color:#101a08;font-weight:900;font-size:15px;padding:6px 16px;border-radius:999px;letter-spacing:.06em">VERSION 6</div>
+    <div style="display:flex;gap:8px;margin-top:14px" id="difficultyRow">
+      <button class="ghostBtn diffBtn" data-diff="facile" style="margin-top:0">😊 Facile</button>
+      <button class="ghostBtn diffBtn" data-diff="normal" style="margin-top:0">🧟 Normal</button>
+      <button class="ghostBtn diffBtn" data-diff="cauchemar" style="margin-top:0">☠️ Cauchemar</button>
+    </div>
     <p>Ta caméra filme ta vraie pièce… et les zombies arrivent. Ils se cachent derrière ton décor, alors bouge, vise, et ne les laisse pas t'approcher&nbsp;!</p>
     <div class="howto">
       <div><b>📱</b><b style="display:inline;font-size:13.5px">Déplace ton téléphone</b> pour viser : le jeu suit les mouvements de ta caméra : tourne le téléphone pour amener le viseur sur un zombie</div>
@@ -200,13 +218,14 @@
     <button class="ghostBtn" id="startDemoBtn">Essayer sans caméra</button>
     <div id="camError"></div>
     <div id="bestScore"></div>
-    <div style="margin-top:8px;font-size:12px;color:rgba(255,255,255,.55);font-weight:700">Version 5 · visée par la caméra</div>
+    <div style="margin-top:8px;font-size:12px;color:rgba(255,255,255,.55);font-weight:700">Version 6 · visée caméra + armes</div>
   </div>
 
   <div class="screen" id="pauseScreen">
     <h1>PAUSE</h1>
     <p>🌳 Marquer un obstacle : appuie sur 🌳 pendant la partie, puis touche l'endroit du poteau ou du meuble à l'écran.</p>
     <button class="bigBtn" id="resumeBtn">▶ CONTINUER</button>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:14px"><button class="ghostBtn" id="sensMinus" style="margin-top:0">Visée −</button><span id="sensVal" style="font-weight:800"></span><button class="ghostBtn" id="sensPlus" style="margin-top:0">Visée +</button></div>
     <button class="ghostBtn" id="clearObstaclesBtn">Effacer les obstacles marqués</button>
     <button class="ghostBtn" id="quitBtn">Recommencer à zéro</button>
   </div>
@@ -230,13 +249,13 @@ const gameEl = $("game"), world = $("world"), video = $("video"), demoBg = $("de
 function zombieSVG(c) {
   return `<svg viewBox="0 0 200 240" width="100%" height="100%" aria-hidden="true">
     <ellipse cx="100" cy="230" rx="50" ry="9" fill="rgba(0,0,0,.4)"/>
-    <path d="M72 158 L64 218 L86 218 L94 168 Z" fill="${c.pants}"/>
-    <path d="M128 158 L138 218 L116 218 L108 168 Z" fill="${c.pants}"/>
+    <path class="legL" d="M72 158 L64 218 L86 218 L94 168 Z" fill="${c.pants}"/>
+    <path class="legR" d="M128 158 L138 218 L116 218 L108 168 Z" fill="${c.pants}"/>
     <ellipse cx="72" cy="222" rx="16" ry="7" fill="#1c1c22"/><ellipse cx="132" cy="222" rx="16" ry="7" fill="#1c1c22"/>
     <path d="M58 78 Q100 62 142 78 L150 162 Q100 176 50 162 Z" fill="${c.shirt}"/>
     <path d="M84 118 l14 16 l-18 4 Z M118 96 l10 20 l-16 -2 Z" fill="${c.skin}" opacity=".8"/>
-    <path d="M60 84 Q22 96 14 128 Q30 136 44 122 Q58 108 68 100 Z" fill="${c.shirt}"/>
-    <path d="M140 84 Q178 96 186 128 Q170 136 156 122 Q142 108 132 100 Z" fill="${c.shirt}"/>
+    <path class="armL" d="M60 84 Q22 96 14 128 Q30 136 44 122 Q58 108 68 100 Z" fill="${c.shirt}"/>
+    <path class="armR" d="M140 84 Q178 96 186 128 Q170 136 156 122 Q142 108 132 100 Z" fill="${c.shirt}"/>
     <circle cx="20" cy="132" r="14" fill="${c.skin}"/><circle cx="180" cy="132" r="14" fill="${c.skin}"/>
     <path d="M8 140 l-4 12 M20 146 l0 13 M32 140 l5 11 M168 140 l-5 11 M180 146 l0 13 M192 140 l4 12" stroke="${c.skin}" stroke-width="6" stroke-linecap="round"/>
     <rect x="88" y="56" width="24" height="24" rx="7" fill="${c.skin}"/>
@@ -255,6 +274,7 @@ const TYPES = [
   { name:"Zombie",        skin:"#8fbf6a", shirt:"#5b6b7a", pants:"#3a3f4a", hair:"#2c2c30", hp:3,  speed:0.92, scale:1.0,  dmg:12, pts:100, weight:46 },
   { name:"Coureur",       skin:"#a8c66c", shirt:"#c93b32", pants:"#22242c", hair:"#141416", hp:2,  speed:1.72, scale:0.9,  dmg:10, pts:150, weight:25 },
   { name:"Zombie toxique",skin:"#6fbf73", shirt:"#6b32a3", pants:"#2e2a3a", hair:"#1d3a1d", hp:4,  speed:0.8,  scale:1.02, dmg:14, pts:220, weight:19, spitter:true },
+  { name:"Rampant",       skin:"#9dbb62", shirt:"#7a5c2e", pants:"#3a3226", hair:"#20201c", hp:2,  speed:1.35, scale:1.05, dmg:9,  pts:180, weight:14, crawl:true },
   { name:"Brute",         skin:"#7da95c", shirt:"#33383f", pants:"#24262c", hair:"#101012", hp:11, speed:0.52, scale:1.42, dmg:28, pts:500, weight:10 }
 ];
 const BOSS = { name:"Boss zombie", skin:"#74975a", shirt:"#5c1f1f", pants:"#1c1c22", hair:"#0c0c0e", hp:34, speed:0.42, scale:1.9, dmg:40, pts:2500, weight:0, boss:true };
@@ -293,7 +313,20 @@ const sGroan  = pan => tone(78 + Math.random() * 42, 50, .55, "sawtooth", .075, 
 const sSpit   = () => tone(900, 240, .28, "sine", .18);
 
 /* ---------- État ---------- */
-const MAG = 15;
+const DIFFS = {
+  facile:    { label:"Facile",    hp:130, speed:0.78, zombieHp:0,  spawn:1.3 },
+  normal:    { label:"Normal",    hp:100, speed:1.0,  zombieHp:0,  spawn:1.0 },
+  cauchemar: { label:"Cauchemar", hp:85,  speed:1.22, zombieHp:1,  spawn:0.78 }
+};
+let difficulty = DIFFS[localStorage.getItem("zombies-difficulty")] ? localStorage.getItem("zombies-difficulty") : "normal";
+const WEAPONS = [
+  { id:"pistolet",     name:"Pistolet",     icon:"🔫", mag:15, rate:170, dmg:1, reloadMs:1050 },
+  { id:"pompe",        name:"Fusil à pompe",icon:"💥", mag:6,  rate:680, dmg:2, reloadMs:1500, spread:true },
+  { id:"mitraillette", name:"Mitraillette", icon:"⚡", mag:30, rate:95,  dmg:1, reloadMs:1300, auto:true }
+];
+let weaponIdx = 0, weaponAmmo = WEAPONS.map(w => w.mag), headshots = 0;
+const weapon = () => WEAPONS[weaponIdx];
+let MAG = 15;
 let playing = false, paused = false, stream = null, usingCamera = false, torchOn = false;
 let zombies = [], obstacles = [], drops = [];
 let score = 0, kills = 0, shots = 0, hits = 0, health = 100, ammo = MAG, reloading = false, grenades = 3;
@@ -306,40 +339,50 @@ if (best > 0) $("bestScore").textContent = "🏆 Ton meilleur score : " + best;
    l'image, et les zombies glissent avec lui, comme s'ils étaient dans la pièce.
    Le décalage est borné : un zombie ne peut jamais disparaître hors de l'écran. */
 let placingObstacle = false, spawnCount = 0;
-const aim = { targetX: 0, targetY: 0, offX: 0, offY: 0, prev: null, lastTrack: 0 };
+let aimSensitivity = Math.min(1.8, Math.max(0.6, +(localStorage.getItem("zombies-sens") || 1.15)));
+const aim = { targetX: 0, targetY: 0, offX: 0, offY: 0, prev: null, lastTrack: 0, lastMove: 0 };
+const TW = 96, TH = 54;
 const trackCanvas = document.createElement("canvas");
-trackCanvas.width = 72; trackCanvas.height = 40;
+trackCanvas.width = TW; trackCanvas.height = TH;
 const trackCtx = trackCanvas.getContext("2d", { willReadFrequently: true });
 function estimateShift(prev, cur, w, h) {
   let best = { dx: 0, dy: 0, score: Infinity }, zeroScore = Infinity;
-  for (let dy = -5; dy <= 5; dy++) for (let dx = -8; dx <= 8; dx++) {
+  for (let dy = -6; dy <= 6; dy++) for (let dx = -10; dx <= 10; dx++) {
     let sum = 0, n = 0;
-    for (let y = 6; y < h - 6; y += 2) for (let x = 9; x < w - 9; x += 2) {
+    for (let y = 7; y < h - 7; y += 2) for (let x = 11; x < w - 11; x += 2) {
       sum += Math.abs(cur[y * w + x] - prev[(y - dy) * w + (x - dx)]); n++;
     }
     const score = sum / n;
     if (dx === 0 && dy === 0) zeroScore = score;
     if (score < best.score) best = { dx, dy, score };
   }
-  if (best.score > zeroScore * 0.92) return { dx: 0, dy: 0 };
+  /* Pas assez net, ou image trop différente : on ne bouge pas plutôt que de sauter */
+  if (best.score > zeroScore * 0.9 || best.score > 30) return { dx: 0, dy: 0, score: best.score };
   return best;
 }
 function trackCamera(now) {
-  if (!usingCamera || video.readyState < 2 || now - aim.lastTrack < 90) return;
+  if (!usingCamera) { $("trackDot").textContent = "🖱️ glisse pour viser"; return; }
+  if (video.readyState < 2 || now - aim.lastTrack < 66) return;
   aim.lastTrack = now;
   try {
-    trackCtx.drawImage(video, 0, 0, 72, 40);
-    const data = trackCtx.getImageData(0, 0, 72, 40).data;
-    const gray = new Float32Array(72 * 40);
+    trackCtx.drawImage(video, 0, 0, TW, TH);
+    const data = trackCtx.getImageData(0, 0, TW, TH).data;
+    const gray = new Float32Array(TW * TH);
     for (let i = 0; i < gray.length; i++) gray[i] = data[i * 4] * 0.3 + data[i * 4 + 1] * 0.59 + data[i * 4 + 2] * 0.11;
     if (aim.prev) {
-      const sh = estimateShift(aim.prev, gray, 72, 40);
-      aim.targetX += sh.dx * innerWidth / 72 * 1.15;
-      aim.targetY += sh.dy * innerHeight / 40 * 1.15;
-      aim.targetX = Math.max(-innerWidth * 0.38, Math.min(innerWidth * 0.38, aim.targetX));
-      aim.targetY = Math.max(-innerHeight * 0.16, Math.min(innerHeight * 0.16, aim.targetY));
+      const sh = estimateShift(aim.prev, gray, TW, TH);
+      if (sh.dx || sh.dy) {
+        aim.lastMove = now;
+        aim.targetX += sh.dx * innerWidth / TW * aimSensitivity;
+        aim.targetY += sh.dy * innerHeight / TH * aimSensitivity;
+        aim.targetX = Math.max(-innerWidth * 0.38, Math.min(innerWidth * 0.38, aim.targetX));
+        aim.targetY = Math.max(-innerHeight * 0.16, Math.min(innerHeight * 0.16, aim.targetY));
+      }
     }
     aim.prev = gray;
+    const dot = $("trackDot"), moving = now - aim.lastMove < 900;
+    dot.classList.toggle("on", moving);
+    dot.textContent = moving ? "📷 suivi caméra actif" : "📷 bouge le téléphone pour viser";
   } catch(e) { aim.prev = null; }
 }
 function recenterAim() {
@@ -381,7 +424,7 @@ function placeObstacleAt(clientX) {
 
 /* ---------- Zombies ---------- */
 function pickType() {
-  const pool = TYPES.filter(t => wave >= 2 || (t.name !== "Zombie toxique" && t.name !== "Brute")).filter(t => wave >= 3 || t.name !== "Brute");
+  const pool = TYPES.filter(t => wave >= 2 || ["Zombie","Coureur"].includes(t.name)).filter(t => wave >= 3 || t.name !== "Brute");
   let total = pool.reduce((s, t) => s + t.weight, 0), r = Math.random() * total;
   for (const t of pool) { r -= t.weight; if (r <= 0) return t; }
   return pool[0];
@@ -390,6 +433,7 @@ function spawnZombie(forceType) {
   const t = forceType || pickType();
   const el = document.createElement("div");
   el.className = "zombie";
+  el.style.setProperty("--walkDur", Math.max(0.3, 0.62 / t.speed) + "s");
   el.innerHTML = `<div class="hpbar"><i style="width:100%"></i></div><div class="bob"><div class="peek">${zombieSVG(t)}</div></div>`;
   world.appendChild(el);
   const ind = document.createElement("div");
@@ -397,7 +441,7 @@ function spawnZombie(forceType) {
   gameEl.appendChild(ind);
   spawnCount++;
   const z = {
-    el, ind, type: t, hp: t.hp + (t.boss ? (wave - 5) * 3 : Math.floor((wave - 1) / 3)), maxHp: 0,
+    el, ind, type: t, hp: t.hp + DIFFS[difficulty].zombieHp + (t.boss ? (wave - 5) * 3 : Math.floor((wave - 1) / 3)), maxHp: 0,
     x: t.boss || spawnCount === 1 ? 50 : 30 + Math.random() * 40,
     y: 58,
     scale: 0.4 * t.scale, phase: Math.random() * Math.PI * 2,
@@ -419,7 +463,7 @@ function spawnZombie(forceType) {
 function placeZombie(z) {
   z.el.style.left = z.x + "%";
   z.el.style.top = (66 + z.scale * 20) + "%"; /* ligne des pieds, au sol */
-  z.el.style.transform = `translate(-50%, -100%) scale(${z.scale})`;
+  z.el.style.transform = `translate(-50%, -100%) scale(${z.scale}, ${z.scale * (z.type.crawl ? 0.52 : 1)})`;
   z.el.style.zIndex = 2 + Math.round(z.scale * 2);
 }
 function removeZombie(z) {
@@ -467,7 +511,7 @@ function updateHUD() {
   $("grenadeCount").textContent = grenades;
   $("grenadeBtn").classList.toggle("off", grenades <= 0);
   const fill = $("healthFill");
-  fill.style.width = Math.max(0, health) + "%";
+  fill.style.width = Math.max(0, health / DIFFS[difficulty].hp * 100) + "%";
   fill.style.background = health > 50 ? "linear-gradient(90deg,#37e08b,#b6f34d)" : health > 25 ? "linear-gradient(90deg,#ffb02e,#ffd23f)" : "linear-gradient(90deg,#ff4747,#ff8a5c)";
   $("ammoChip").classList.toggle("reloading", reloading);
 }
@@ -490,10 +534,24 @@ function hurt(dmg, label) {
 }
 
 /* ---------- Tir : uniquement le bouton TIR, visée au centre ---------- */
+function syncWeapon() {
+  MAG = weapon().mag; ammo = weaponAmmo[weaponIdx];
+  $("weaponName").textContent = weapon().icon + " " + weapon().name;
+  $("weaponBtn").textContent = weapon().icon;
+}
+function switchWeapon() {
+  if (!playing || paused) return;
+  weaponAmmo[weaponIdx] = ammo;
+  weaponIdx = (weaponIdx + 1) % WEAPONS.length;
+  reloading = false; syncWeapon(); sReload();
+  floatText(innerWidth / 2, innerHeight * 0.32, weapon().icon + " " + weapon().name, false, "info");
+  updateHUD();
+}
 function reload() {
   if (reloading || ammo === MAG || !playing) return;
   reloading = true; sReload(); updateHUD();
-  setTimeout(() => { ammo = MAG; reloading = false; updateHUD(); }, 1050);
+  const idx = weaponIdx;
+  setTimeout(() => { weaponAmmo[idx] = WEAPONS[idx].mag; if (idx === weaponIdx) ammo = MAG; reloading = false; updateHUD(); }, weapon().reloadMs);
 }
 function killZombie(z, px, py, crit, byGrenade) {
   z.dead = true; kills++;
@@ -504,7 +562,7 @@ function killZombie(z, px, py, crit, byGrenade) {
   particles(px, py, "#8fbf6a", 24); particles(px, py, "#5c1f1f", 12);
   sKill(); if (navigator.vibrate) navigator.vibrate(45);
   z.el.classList.add("dying");
-  z.el.style.transform = `translate(-50%, -100%) scale(${z.scale}) rotate(${Math.random() < 0.5 ? -82 : 82}deg)`;
+  z.el.style.transform = `translate(-50%, -100%) scale(${z.scale}, ${z.scale * (z.type.crawl ? 0.52 : 1)}) rotate(${Math.random() < 0.5 ? -82 : 82}deg)`;
   z.ind.style.display = "none";
   if (!byGrenade && !z.type.boss && Math.random() < 0.22) spawnDrop(z.x, 72);
   if (kills % 10 === 0) { grenades++; floatText(innerWidth / 2, innerHeight * 0.3, "💣 +1 grenade !", false, "info"); }
@@ -514,10 +572,10 @@ function killZombie(z, px, py, crit, byGrenade) {
 function shoot() {
   if (!playing || paused) return;
   const now = performance.now();
-  if (now - lastShot < 170 || reloading) return;
+  if (now - lastShot < weapon().rate || reloading) return;
   if (ammo <= 0) { sEmpty(); reload(); return; }
-  lastShot = now; ammo--; shots++;
-  sShoot(); if (navigator.vibrate) navigator.vibrate(18);
+  lastShot = now; ammo--; weaponAmmo[weaponIdx] = ammo; shots++;
+  sShoot(); if (weapon().spread) tone(90, 45, .28, "sawtooth", .5); if (navigator.vibrate) navigator.vibrate(weapon().spread ? 55 : 18);
   const px = innerWidth / 2, py = innerHeight * 0.68;
   const gun = $("gun"); gun.classList.add("recoil"); setTimeout(() => gun.classList.remove("recoil"), 90);
   const mz = $("muzzle");
@@ -535,8 +593,8 @@ function shoot() {
     const r = d.el.getBoundingClientRect();
     if (px >= r.left && px <= r.right && py >= r.top && py <= r.bottom) {
       hits++; sPickup();
-      if (d.kind === "medkit") { health = Math.min(100, health + 28); floatText(px, py - 40, "❤️ +28 vie", false, "info"); }
-      else { ammo = MAG; reloading = false; floatText(px, py - 40, "🧰 Munitions pleines !", false, "info"); }
+      if (d.kind === "medkit") { health = Math.min(DIFFS[difficulty].hp, health + 28); floatText(px, py - 40, "❤️ +28 vie", false, "info"); }
+      else { weaponAmmo = WEAPONS.map(w => w.mag); syncWeapon(); reloading = false; floatText(px, py - 40, "🧰 Toutes les armes rechargées !", false, "info"); }
       particles(px, py, "#ffd23f", 16);
       d.el.remove(); drops = drops.filter(x => x !== d);
       updateHUD(); return;
@@ -570,7 +628,19 @@ function shoot() {
 
   hits++;
   const crit = py < zr.top + zr.height * 0.3;
-  target.hp -= crit ? 2 : 1;
+  if (crit) headshots++;
+  target.hp -= weapon().dmg * (crit ? 2 : 1);
+  if (weapon().spread) {
+    for (const z of zombies) {
+      if (z.dead || z === target) continue;
+      const r = z.el.getBoundingClientRect();
+      if (Math.hypot(r.left + r.width / 2 - px, r.top + r.height / 2 - py) < 190) {
+        z.hp -= 1; z.stagger = Math.max(z.stagger, 0.6);
+        z.el.querySelector(".hpbar i").style.width = Math.max(0, z.hp / z.maxHp * 100) + "%";
+        if (z.hp <= 0) killZombie(z, r.left + r.width / 2, r.top + r.height / 2, false, false);
+      }
+    }
+  }
   target.stagger = 0.85;
   target.scale = Math.max(0.16, target.scale - 0.035);
   if (target.state === "hiding") { target.state = "approach"; target.cover = null; target.el.classList.remove("hiding"); }
@@ -633,16 +703,21 @@ function loop(ts) {
       tone(98, 49, .8, "sawtooth", .3);
       setTimeout(() => { if (playing) spawnZombie(BOSS); }, 900);
     } else banner("VAGUE " + wave);
+    health = Math.min(DIFFS[difficulty].hp, health + 6);
+    if (wave % 2 === 0) { grenades++; setTimeout(() => { if (playing) floatText(innerWidth / 2, innerHeight * 0.32, "💣 +1 grenade, +6 vie", false, "info"); }, 900); }
     tone(440, 880, .35, "triangle", .18);
     updateHUD();
   }
   if (comboTimer > 0) { comboTimer -= dt; if (comboTimer <= 0) { combo = 0; showCombo(); } }
+  if (health <= DIFFS[difficulty].hp * 0.3 && Math.floor(elapsed * 1.4) !== Math.floor((elapsed - dt) * 1.4)) {
+    tone(58, 40, .16, "sine", .5); if (navigator.vibrate) navigator.vibrate(30);
+  }
 
   spawnTimer -= dt * 1000;
   const maxZombies = Math.min(9, 3 + wave);
   if (spawnTimer <= 0 && zombies.filter(z => !z.dead && !z.type.boss).length < maxZombies) {
     spawnZombie();
-    spawnTimer = Math.max(620, 1650 - wave * 140) * (0.7 + Math.random() * 0.6);
+    spawnTimer = Math.max(560, 1650 - wave * 140) * DIFFS[difficulty].spawn * (0.7 + Math.random() * 0.6);
   }
 
   for (const d of [...drops]) {
@@ -655,7 +730,7 @@ function loop(ts) {
     if (z.dead) continue;
     z.phase += dt * 2.1;
     if (z.stagger > 0) z.stagger -= dt;
-    const speedFactor = (z.stagger > 0 ? 0.25 : 1) * z.type.speed * (1 + (wave - 1) * 0.12);
+    const speedFactor = (z.stagger > 0 ? 0.25 : 1) * z.type.speed * DIFFS[difficulty].speed * (1 + (wave - 1) * 0.12);
 
     if (z.state === "toCover" && z.cover) {
       const dx = z.cover.x - z.x;
@@ -752,7 +827,7 @@ function startGame(demo) {
   drops.forEach(d => d.el.remove()); drops = [];
   clearObstacles();
   if (demo) { addObstacle(24, 10, "🪵"); addObstacle(76, 13, "🌳"); }
-  score = 0; kills = 0; shots = 0; hits = 0; health = 100; ammo = MAG; reloading = false; grenades = 3;
+  score = 0; kills = 0; shots = 0; hits = 0; headshots = 0; health = DIFFS[difficulty].hp; weaponIdx = 0; weaponAmmo = WEAPONS.map(w => w.mag); syncWeapon(); reloading = false; grenades = 3;
   wave = 1; elapsed = 0; spawnTimer = 350; spawnCount = 0; placingObstacle = false;
   aim.targetX = aim.targetY = aim.offX = aim.offY = 0; aim.prev = null; world.style.transform = ""; combo = 0; comboTimer = 0; paused = false; bossSpawnedForWave = 0;
   torchOn = false; $("darkness").style.display = "none";
@@ -763,7 +838,9 @@ function startGame(demo) {
   hud.style.display = "block";
   playing = true; lastTime = performance.now();
   updateHUD(); showCombo(); banner("VAGUE 1");
-  if (!demo) setTimeout(() => { if (playing) floatText(innerWidth / 2, innerHeight * 0.3, "🌳 Bouton 🌳 puis touche un poteau pour en faire une cachette", false, "info"); }, 600);
+  setTimeout(() => { if (playing) floatText(innerWidth / 2, innerHeight * 0.3, demo ? "🖱️ Glisse l'écran pour viser, bouton TIR pour tirer" : "📷 Tourne le téléphone pour amener le viseur sur un zombie", false, "info"); }, 700);
+  setTimeout(() => { if (playing) floatText(innerWidth / 2, innerHeight * 0.3, "🔫 Bouton arme : pistolet, pompe, mitraillette", false, "info"); }, 5200);
+  if (!demo) setTimeout(() => { if (playing) floatText(innerWidth / 2, innerHeight * 0.3, "🌳 Bouton 🌳 puis touche un poteau pour en faire une cachette", false, "info"); }, 9800);
   cancelAnimationFrame(rafId); rafId = requestAnimationFrame(loop);
   try { if (document.documentElement.requestFullscreen && /Android/i.test(navigator.userAgent)) document.documentElement.requestFullscreen(); } catch(e){}
 }
@@ -777,7 +854,7 @@ function gameOver() {
   if (isBest) { best = score; localStorage.setItem("zombies-chez-toi-best", best); }
   const accuracy = shots ? Math.round(hits / shots * 100) : 0;
   $("finalScore").textContent = score;
-  $("finalStats").innerHTML = `🧟 ${kills} zombie${kills > 1 ? "s" : ""} éliminé${kills > 1 ? "s" : ""} · vague ${wave} · précision ${accuracy} %` +
+  $("finalStats").innerHTML = `🧟 ${kills} zombie${kills > 1 ? "s" : ""} éliminé${kills > 1 ? "s" : ""} · vague ${wave} · précision ${accuracy} %<br>🎯 ${headshots} tir${headshots > 1 ? "s" : ""} dans la tête · difficulté ${DIFFS[difficulty].label}` +
     (isBest && score > 0 ? "<br>🏆 Nouveau meilleur score&nbsp;!" : `<br>🏆 Meilleur score : ${best}`);
   $("bestScore").textContent = best > 0 ? "🏆 Ton meilleur score : " + best : "";
   $("gameOverScreen").style.display = "flex";
@@ -816,7 +893,28 @@ $("torchBtn").addEventListener("pointerdown", e => {
   floatText(innerWidth / 2, innerHeight * 0.3, torchOn ? "🔦 Mode nuit : ta torche éclaire le viseur" : "☀️ Mode jour", false, "info");
 });
 $("soundBtn").addEventListener("pointerdown", e => { e.stopPropagation(); soundOn = !soundOn; $("soundBtn").textContent = soundOn ? "🔊" : "🔇"; });
-$("fireBtn").addEventListener("pointerdown", e => { e.stopPropagation(); e.preventDefault(); shoot(); });
+$("weaponBtn").addEventListener("pointerdown", e => { e.stopPropagation(); switchWeapon(); });
+let fireHeld = null;
+$("fireBtn").addEventListener("pointerdown", e => {
+  e.stopPropagation(); e.preventDefault(); shoot();
+  clearInterval(fireHeld);
+  fireHeld = setInterval(() => { if (weapon().auto) shoot(); }, 60);
+});
+["pointerup", "pointercancel", "pointerleave"].forEach(ev =>
+  $("fireBtn").addEventListener(ev, () => clearInterval(fireHeld)));
+document.querySelectorAll(".diffBtn").forEach(b => {
+  b.classList.toggle("selected", b.dataset.diff === difficulty);
+  b.addEventListener("click", () => {
+    difficulty = b.dataset.diff;
+    localStorage.setItem("zombies-difficulty", difficulty);
+    document.querySelectorAll(".diffBtn").forEach(x => x.classList.toggle("selected", x === b));
+    tone(520, 780, .14, "triangle", .18);
+  });
+});
+function showSens() { $("sensVal").textContent = "sensibilité " + aimSensitivity.toFixed(2).replace(".", ","); }
+$("sensMinus").addEventListener("click", () => { aimSensitivity = Math.max(0.6, aimSensitivity - 0.15); localStorage.setItem("zombies-sens", aimSensitivity); showSens(); });
+$("sensPlus").addEventListener("click", () => { aimSensitivity = Math.min(1.8, aimSensitivity + 0.15); localStorage.setItem("zombies-sens", aimSensitivity); showSens(); });
+showSens();
 let dragAim = null;
 gameEl.addEventListener("pointerdown", e => {
   if (!playing || paused) return;
@@ -838,11 +936,13 @@ document.addEventListener("keydown", e => {
   if (e.code === "Space") { e.preventDefault(); shoot(); }
   if (e.code === "KeyR") reload();
   if (e.code === "KeyG") throwGrenade();
+  if (e.code === "KeyQ") switchWeapon();
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && playing && !paused) { paused = true; $("pauseScreen").style.display = "flex"; }
 });
 document.addEventListener("contextmenu", e => e.preventDefault());
+if (new URLSearchParams(location.search).has("demo")) startDemo();
 </script>
 </body>
 </html>
